@@ -167,7 +167,8 @@ body.focus .focus-hide, body.focus .template-box { display: none !important; }
         <div class="card">
           <h2 data-i18n="afterTitle">Danach</h2>
           <p data-i18n-html="afterDesc">Nach dem ersten Start erstellt der Node seine Identität und Default-Seiten. Dann kannst du im Tab <strong>Schreiben / Sync</strong> den Pico per USB verbinden und eigene Seiten hochladen.</p>
-          <p class="hint" data-i18n-html="stampTip">Tipp: Für den Announce-Stamp (RNS 1.6.2+) einmal lokal <code>tools/madpico.py stamp</code> ausführen, wenn du das Repo zur Hand hast.</p>
+          <p class="hint" data-i18n="stampInfo">Der Announce-Stamp (RNS 1.6.2+) wird nach dem Flashen automatisch per USB-Serial berechnet und auf den Node geschrieben. Falls der Browser noch keinen Serial-Port freigegeben hat, klick auf „Announce-Stamp setzen“.</p>
+          <button type="button" id="setStamp" class="small" style="margin-top:.7rem" data-i18n="stampBtn">Announce-Stamp setzen</button>
         </div>
       </div>
     </div>
@@ -275,6 +276,7 @@ Schreib hier in Markdown...
 <script src="uf2.js"></script>
 <script src="md2mu.js"></script>
 <script src="textconv.js"></script>
+<script src="stamp.js"></script>
 <script src="i18n.js"></script>
 <script type="module">
 import { Picoboot, Target } from './vendor/picoflash/index.js';
@@ -418,12 +420,64 @@ async function flashFirmware() {
 
     await connection.reboot(100);
     fprogress(100);
+    if (picoboot) { await picoboot.disconnect(); picoboot = null; }
+    setFlashBusy(false);
     flog('flashDone', { name: settings().nodeName });
+    await ensureStamp({ afterFlash: true });
   } catch (error) {
     flogError(error);
   } finally {
     if (picoboot) await picoboot.disconnect();
     setFlashBusy(false);
+  }
+}
+
+/* ---------------- announce stamp (RNS 1.6.2+) ---------------- */
+let stamping = false;
+async function ensureStamp(opts = {}) {
+  if (stamping) return;
+  stamping = true;
+  const wasConnected = pico.connected;
+  try {
+    if (!navigator.serial) { flog('stampNoSerial'); return; }
+    if (!wasConnected) {
+      // getPorts() works without a user gesture; requestPort() needs a click.
+      const granted = await navigator.serial.getPorts().catch(() => []);
+      const port = granted.find((p) => {
+        const info = p.getInfo ? p.getInfo() : {};
+        return info.usbVendorId === 0x2E8A && info.usbProductId !== 0x000F;
+      });
+      if (!port) {
+        if (opts.afterFlash) { flog('stampNeedClick'); return; }
+        flog('stampConnecting');
+      }
+      await pico.connect(port);
+      setConn(true);
+    }
+    // After flashing, the node needs a few seconds to create its identity and boot.
+    let info = null;
+    for (let attempt = 0; attempt < 12 && !info; ++attempt) {
+      try { info = await pico.stampinfo(); }
+      catch (e) {
+        if (attempt === 0) flog('stampWaiting');
+        await sleep(1000);
+      }
+    }
+    if (!info) throw new Error(t('stampNoResponse'));
+    if (info.state === 'valid') { flog('stampAlreadyValid', { bits: info.bits }); return; }
+    flog('stampMining', { bits: Stamp.DEFAULT_BITS });
+    const res = await Stamp.mine(info.material, {
+      onProgress: (tries, secs) => flog('stampProgress', { m: (tries / 1e6).toFixed(0), s: secs.toFixed(0) })
+    });
+    flog('stampStoring');
+    const bits = await pico.storeStamp(res.stamp);
+    const params = { bits: bits, m: (res.tries / 1e6).toFixed(1), s: res.seconds.toFixed(0) };
+    flog('stampDone', params);
+    if (wasConnected) setStatus('stampDone', params);
+  } catch (e) {
+    flog('stampFailed', { error: e.message });
+  } finally {
+    stamping = false;
   }
 }
 
@@ -437,6 +491,7 @@ $('download').addEventListener('click', () => {
   catch (error) { flogError(error); }
 });
 $('bootloader').addEventListener('click', rebootToBootloader);
+$('setStamp').addEventListener('click', () => ensureStamp());
 loadFirmware();
 
 /* ---------------- serial protocol (madpico.py compatible) ---------------- */
@@ -453,9 +508,9 @@ class PicoSerial {
 
   get connected() { return !!this.port && !!this.writer && !this._closed; }
 
-  async connect() {
+  async connect(existingPort) {
     if (!navigator.serial) throw new Error(t('webSerialUnsupported'));
-    const port = await navigator.serial.requestPort({ filters: [{ usbVendorId: 0x2E8A }] });
+    const port = existingPort || await navigator.serial.requestPort({ filters: [{ usbVendorId: 0x2E8A }] });
     const portInfo = port.getInfo ? port.getInfo() : {};
     if (portInfo.usbProductId === 0x000F) {
       throw new Error(t('bootloaderPid'));
@@ -599,12 +654,31 @@ class PicoSerial {
     this.checkOk(await this.readLine(8000));
   }
 
+  async stampinfo() {
+    await this.command('stampinfo');
+    const out = this.checkOk(await this.readLine(8000));
+    const parts = out.trim().split(/\s+/);
+    if (parts.length < 2 || !/^[0-9a-fA-F]+$/.test(parts[0])) {
+      throw new Error(t('stampNoResponse'));
+    }
+    const hex = parts[0];
+    const material = new Uint8Array(hex.length / 2);
+    for (let i = 0; i < material.length; ++i) material[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+    return { material: material, state: parts[1], bits: Number(parts[2] || 0) };
+  }
+
+  async storeStamp(stamp) {
+    const hex = Array.from(stamp, (b) => b.toString(16).padStart(2, '0')).join('');
+    await this.command('stamp ' + hex);
+    return Number(this.checkOk(await this.readLine(8000)));
+  }
+
   async get(remote) {
     await this.command('get ' + remote);
     const line = await this.readLine(8000);
     if (!line.startsWith('!data ')) {
       this.checkOk(line);
-      throw new Error('Unerwartete Antwort: ' + line);
+      throw new Error(t('unexpectedResponse', { line: line }));
     }
     const m = line.match(/^!data\s+(\d+)\s+([0-9a-fA-F]+)$/);
     if (!m) throw new Error(t('invalidDataResponse', { line: line }));
@@ -624,7 +698,7 @@ class PicoSerial {
     const line = await this.readLine(8000);
     if (line !== '!ready') {
       this.checkOk(line);
-      throw new Error('Unerwartete Antwort: ' + line);
+      throw new Error(t('unexpectedResponse', { line: line }));
     }
     // send in chunks
     for (let i = 0; i < bytes.length; i += 1024) {
@@ -806,9 +880,11 @@ async function connect() {
     setConn(true, info);
     setStatus('connectedInfo', { info: info });
     await refreshPages();
+    ensureStamp({ auto: true });
   } catch (e) {
     setConn(false);
-    setStatus('statusConnectFailed', { error: e.message, hint: '' }, true);
+    const hint = /access denied/i.test(e.message) ? t('serialAccessDenied') : '';
+    setStatus('statusConnectFailed', { error: e.message, hint: hint }, true);
     try { await pico.disconnect(); } catch {}
   }
 }
@@ -840,7 +916,7 @@ async function selectRemote(path) {
 async function loadFromPico() {
   if (!pico.connected) return;
   const name = normName($('pageName').value);
-  if (!name) { setStatus('Bitte Seitenname angeben.', true); return; }
+  if (!name) { setStatus('statusNeedName', {}, true); return; }
   try {
     setStatus('statusLoadingPage', { name: name });
     const data = await pico.get(name);
@@ -898,7 +974,7 @@ async function saveAndSync() {
 async function deleteFromPico() {
   if (!pico.connected) return;
   const name = normName($('pageName').value);
-  if (!name) { setStatus('Bitte Seitenname angeben.', true); return; }
+  if (!name) { setStatus('statusNeedName', {}, true); return; }
   if (!confirm(t('confirmDelete', { name: name }))) return;
   try {
     setStatus('statusDeleting', { name: name });

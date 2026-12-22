@@ -122,8 +122,10 @@ patched page behave as before.
 2. Put the Pico 2 W into BOOTSEL mode (hold BOOTSEL while plugging in), or use
    the "Per USB neu starten" button while the old firmware is running.
 3. Click "Firmware flashen", select the `RP2350 Boot` device and wait for the
-   erase/write/verify/reboot steps. The page also offers a configured UF2
-   download for browsers without WebUSB.
+   erase/write/verify/reboot steps. Once the node boots, the page automatically
+   computes the announce stamp over USB serial and stores it — if the browser
+   has no serial permission yet, click "Set announce stamp" (one click). The
+   page also offers a configured UF2 download for browsers without WebUSB.
 
 Flashing only overwrites the firmware sectors: the node identity and pages in
 LittleFS are kept. Windows and macOS need no driver for the RP2350. WebUSB
@@ -315,12 +317,17 @@ pressing `a` repeatedly.
 Since RNS 1.6.2, nodes drop announces that don't carry a proof-of-work
 stamp. microReticulum doesn't make stamps yet, so madpico takes a shortcut:
 the stamp only depends on the node identity, so it is computed once on a
-PC and stored on the Pico (`/announce_stamp` in LittleFS):
+PC and stored on the Pico (`/announce_stamp` in LittleFS). Both the web app
+(`web/stamp.js`, Web Workers, no install needed) and the CLI do this:
 
 ```sh
 tools/madpico.py stamp            # a few seconds on a desktop CPU, all cores
 tools/madpico.py stamp --force    # compute a new one anyway
 ```
+
+In the browser, the stamp is computed automatically right after flashing (or on
+connect) via `!stampinfo` / `!stamp <hex>`; the "Set announce stamp" button
+repeats it on demand, also for a UF2-flashed node.
 
 The Pico checks the stamp at boot (one SHA-256) and appends it to every
 announce, including the ones answering path requests. If Python RNS 1.6.2+
