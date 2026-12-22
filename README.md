@@ -156,7 +156,9 @@ On save, every mode uploads Micron (`.mu`) to the Pico:
 mode so existing Micron code is not mangled. Per-page drafts are kept in
 `localStorage` separately for each mode; nothing is sent to the hosting server.
 A **Focus mode** hides the setup form and sidebar for writing, and `Ctrl/Cmd+S`
-saves and syncs directly. WebSerial needs HTTPS or localhost (Chrome/Edge).
+saves and syncs directly. The **DE | EN** switch in the header translates the
+whole interface (choice saved in `localStorage`; `?lang=en` forces English).
+WebSerial needs HTTPS or localhost (Chrome/Edge).
 
 The flasher uses the MIT-licensed
 [pico⚡flash](https://github.com/piersfinlayson/picoflash) PICOBOOT library,
