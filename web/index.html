@@ -318,6 +318,12 @@ function setFwInfo(key, params) {
   fwInfo = { key: key, params: params || {} };
   $('fwinfo').textContent = t(key, params);
 }
+function flogError(error) {
+  flog('errorPrefix', { error: error.message });
+  if (/access denied|securityerror|failed to open device|claim interface/i.test(error.message)) {
+    flog('flashAccessDenied');
+  }
+}
 function fprogress(percent) { $('progress').value = Math.max(0, Math.min(100, percent)); }
 function setFlashBusy(on) {
   flashing = on;
@@ -414,7 +420,7 @@ async function flashFirmware() {
     fprogress(100);
     flog('flashDone', { name: settings().nodeName });
   } catch (error) {
-    flog('errorPrefix', { error: error.message });
+    flogError(error);
   } finally {
     if (picoboot) await picoboot.disconnect();
     setFlashBusy(false);
@@ -428,7 +434,7 @@ if (!navigator.serial) flog('warnNoWebSerial');
 $('config').addEventListener('submit', (e) => { e.preventDefault(); flashFirmware(); });
 $('download').addEventListener('click', () => {
   try { downloadBlob('madpico-configured.uf2', patchedImage()); flog('uf2Downloaded'); }
-  catch (error) { flog('errorPrefix', { error: error.message }); }
+  catch (error) { flogError(error); }
 });
 $('bootloader').addEventListener('click', rebootToBootloader);
 loadFirmware();

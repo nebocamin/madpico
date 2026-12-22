@@ -126,9 +126,23 @@ patched page behave as before.
    download for browsers without WebUSB.
 
 Flashing only overwrites the firmware sectors: the node identity and pages in
-LittleFS are kept. Windows and macOS need no driver for the RP2350; on Linux
-the browser may need the usual `60-picotool.rules` udev rule from picotool.
-WebUSB requires HTTPS or localhost.
+LittleFS are kept. Windows and macOS need no driver for the RP2350. WebUSB
+requires HTTPS or localhost.
+
+On Linux, `USBDevice.open()` fails with `Access denied` unless the user can
+write to the RP2350 bootloader device (`2e8a:000f`). Install the usual picotool
+udev rule once:
+
+```sh
+echo 'SUBSYSTEM=="usb", ATTR{idVendor}=="2e8a", GROUP="plugdev", MODE="0660"' \
+  | sudo tee /etc/udev/rules.d/60-picotool.rules
+sudo udevadm control --reload-rules && sudo udevadm trigger
+```
+
+Then unplug and reconnect the Pico (and reload the browser tab). Make sure no
+other tool (`picotool`, a serial terminal) holds the device open. Without sudo,
+use **Download configured UF2** and copy `madpico-configured.uf2` onto the
+`RP2350` USB drive that appears in BOOTSEL mode — no WebUSB needed.
 
 > The credentials are stored unencrypted in the firmware flash. Anyone with
 > physical USB access can read them back with `picotool` or a WebUSB reader.
