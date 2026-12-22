@@ -11,6 +11,10 @@ a C++ port of Reticulum, and the
 as a tiny [rns-page-node](https://github.com/Quad4-Software/rns-page-node) for
 static pages.
 
+> **Hosted setup & editor:** <https://nebocamin.github.io/madpico/> — flash a
+> new Pico 2 W with your WiFi settings, then write pages and sync them to the
+> node, all from one browser tab (see [Web app](#web-app-setup--editor)).
+
 ## Features
 
 - NomadNet compatible: announces as `nomadnetwork.node`, serves `/page/*.mu`
@@ -25,8 +29,9 @@ static pages.
 - Automatic WiFi and TCP reconnect, fallback WiFi networks
 - Optional USB networking: the Pico appears as a USB network adapter and uses
   the laptop's connection (handy on a train)
-- Browser flasher that writes WiFi credentials into the firmware before
-  flashing, so recipients only need Chrome/Edge and a USB cable
+- Browser setup & writing app: writes WiFi credentials into the firmware
+  before flashing, then edits Markdown/Micron pages and syncs them over USB,
+  so recipients only need Chrome/Edge and a USB cable
 - Link limit and idle timeout, so crawlers on public networks can't exhaust
   the RAM
 
@@ -80,12 +85,24 @@ On first boot the node creates its identity and two default pages
    `tools/madpico.py stamp`. Without it, nodes on RNS 1.6.2 or later ignore
    the node's announces (see [Announce stamp](#announce-stamp-rns-162)).
 
-## Web-Flasher
+## Web app: setup & editor
 
-`web/` contains a static page that flashes a ready-configured firmware from a
-WebUSB-capable browser. WiFi credentials, TCP target and node name are patched
-into a reserved 256-byte flash page of the UF2 before writing, so there is no
-second configuration step.
+`web/` is a static single-page app with two tabs:
+
+1. **Setup / Flashen** — flashes a ready-configured firmware from a WebUSB
+   browser. WiFi credentials, TCP target and node name are patched into a
+   reserved 256-byte flash page of the UF2 before writing, so there is no
+   second configuration step.
+2. **Schreiben / Sync** — a page editor that talks to the running node over
+   WebSerial using the same `!put`/`!get`/`!ls`/`!rm` protocol as
+   `tools/madpico.py`. Saving uploads the `.mu` file to LittleFS immediately,
+   no reboot needed.
+
+**Published at <https://nebocamin.github.io/madpico/>** by
+`.github/workflows/pages.yml` on every push to `main` (enable *Settings → Pages
+→ Source: GitHub Actions* once). The workflow builds `pico2w-web` first, so
+`web/firmware.uf2` is generated in CI and never committed. To run it locally
+or host it yourself:
 
 ```sh
 python3 tools/build_flash_page.py   # builds pico2w-web, copies UF2 into web/
@@ -93,10 +110,12 @@ python3 -m http.server --directory web --bind 127.0.0.1 8000
 ```
 
 Open `http://localhost:8000` in Chrome or Edge. For other people, upload the
-whole `web/` directory to any HTTPS host (e.g. GitHub Pages). The
-`pico2w-web` build ignores local `src/secrets.h`, so no private credentials
-end up in the distributed image. The settings in flash override the
-build-time values; normal builds without a patched page behave as before.
+whole `web/` directory to any HTTPS host. The `pico2w-web` build ignores local
+`src/secrets.h`, so no private credentials end up in the distributed image.
+The settings in flash override the build-time values; normal builds without a
+patched page behave as before.
+
+### Flashing
 
 1. Enter SSID, password, TCP target (host/port) and node name. Leave the TCP
    host empty to disable the TCP interface. Only 2.4 GHz WiFi is supported.
@@ -114,6 +133,23 @@ WebUSB requires HTTPS or localhost.
 > The credentials are stored unencrypted in the firmware flash. Anyone with
 > physical USB access can read them back with `picotool` or a WebUSB reader.
 > Use a dedicated network if that matters.
+
+### Writing pages: Markdown vs. Micron
+
+The editor has a **Markdown | Micron** switch:
+
+- **Markdown**: converts the text to Micron (`.mu`) on save via
+  `web/md2mu.js` (headings, bold/italic, inline code, lists, quotes, code
+  blocks, links; local `.md` links become `:/page/*.mu`).
+- **Micron**: uploads the editor text **verbatim (1:1)** — no escaping, no
+  conversion, no added newline. Use it for existing `.mu` pages or hand-written
+  Micron markup.
+
+"Vom Pico laden" downloads a `.mu` file and automatically switches to Micron
+mode so existing Micron code is not mangled. Per-page drafts are kept in
+`localStorage` separately for each mode; nothing is sent to the hosting server.
+A **Focus mode** hides the setup form and sidebar for writing, and `Ctrl/Cmd+S`
+saves and syncs directly. WebSerial needs HTTPS or localhost (Chrome/Edge).
 
 The flasher uses the MIT-licensed
 [pico⚡flash](https://github.com/piersfinlayson/picoflash) PICOBOOT library,
