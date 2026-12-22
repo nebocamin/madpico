@@ -47,6 +47,9 @@ button.ghost { background: transparent; }
 button.small { padding: .35rem .65rem; font-size: .85rem; }
 progress { width: 100%; height: .7rem; accent-color: var(--accent); }
 pre.log { white-space: pre-wrap; word-break: break-word; background: #0f1419; border: 1px solid var(--line); border-radius: .4rem; padding: .7rem; min-height: 4.5rem; max-height: 14rem; overflow: auto; font-size: .82rem; margin: .5rem 0 0; }
+pre.log .ready { color: var(--accent); font-weight: 700; border-top: 1px solid var(--line); margin-top: .35rem; padding-top: .35rem; }
+pre.log .bad { color: var(--danger); }
+pre.log .warnline { color: #e3b778; }
 .hint { font-size: .86rem; color: var(--dim); }
 .warn { border-left: 3px solid var(--danger); padding-left: .75rem; }
 .ok { color: var(--accent); }
@@ -161,6 +164,7 @@ body.focus .focus-hide, body.focus .template-box { display: none !important; }
           <h2 data-i18n="progressTitle">Flash-Fortschritt</h2>
           <progress id="progress" value="0" max="100"></progress>
           <pre id="flashLog" class="log" aria-live="polite"></pre>
+          <button type="button" id="gotoWrite" class="primary" style="margin-top:.7rem" hidden data-i18n="gotoWriteBtn">Weiter zu „2. Schreiben / Sync“ (lädt die Seite neu)</button>
           <p class="hint warn" style="margin-top:.8rem" data-i18n="warnCredentials">Die Zugangsdaten liegen unverschlüsselt im Firmware-Flash. Node-Identität und gespeicherte Seiten im LittleFS bleiben beim Flashen erhalten.</p>
         </div>
 
@@ -303,15 +307,32 @@ if (location.hash === '#write') showView('write');
 let image = null;
 let flashing = false;
 
+const LOG_CLASS = {
+  flashReady: 'ready', rebootTriggered: 'ready',
+  errorPrefix: 'bad', rebootFailed: 'bad', stampFailed: 'bad',
+  stampDeferred: 'warnline', stampNeedClick: 'warnline', rebootNoReaction: 'warnline', serialBusy: 'warnline',
+};
 function flog(key, params) {
-  flashLogEntries.push({ key: key, params: params });
+  flashLogEntries.push({ key: key, params: params, time: new Date() });
   renderFlashLog();
+}
+// Replaces the last line if it has the same key (progress updates).
+function flogUpdate(key, params) {
+  const last = flashLogEntries[flashLogEntries.length - 1];
+  if (last && last.key === key) {
+    last.params = params;
+    last.time = new Date();
+    renderFlashLog();
+  } else {
+    flog(key, params);
+  }
 }
 function renderFlashLog() {
   $('flashLog').innerHTML = '';
   for (const e of flashLogEntries) {
     const line = document.createElement('div');
-    line.textContent = new Date().toLocaleTimeString() + '  ' + t(e.key, e.params);
+    if (LOG_CLASS[e.key]) line.className = LOG_CLASS[e.key];
+    line.textContent = e.time.toLocaleTimeString() + '  ' + t(e.key, e.params);
     $('flashLog').append(line);
   }
   $('flashLog').scrollTop = $('flashLog').scrollHeight;
@@ -320,11 +341,23 @@ function setFwInfo(key, params) {
   fwInfo = { key: key, params: params || {} };
   $('fwinfo').textContent = t(key, params);
 }
+function hostOs() {
+  const p = ((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '').toLowerCase();
+  if (p.startsWith('win')) return 'windows';
+  if (p.startsWith('mac')) return 'mac';
+  if (p.includes('android')) return 'android';
+  if (p.includes('linux')) return 'linux';
+  return 'other';
+}
+const USB_DENIED_HINT = { linux: 'flashAccessDenied', windows: 'flashAccessDeniedWin' };
 function flogError(error) {
   flog('errorPrefix', { error: error.message });
   if (/access denied|securityerror|failed to open device|claim interface/i.test(error.message)) {
-    flog('flashAccessDenied');
+    flog(USB_DENIED_HINT[hostOs()] || 'flashAccessDeniedOther');
   }
+}
+function isSerialBusy(error) {
+  return /failed to open|already open|access denied|busy/i.test(error.message);
 }
 function fprogress(percent) { $('progress').value = Math.max(0, Math.min(100, percent)); }
 function setFlashBusy(on) {
@@ -368,23 +401,57 @@ function downloadBlob(name, bytes) {
   setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
 
+function waitForSerialDisconnect(port, ms) {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => done(false), ms);
+    function onDisconnect(e) { if (e.target === port) done(true); }
+    function done(gone) {
+      clearTimeout(timer);
+      navigator.serial.removeEventListener('disconnect', onDisconnect);
+      resolve(gone);
+    }
+    navigator.serial.addEventListener('disconnect', onDisconnect);
+  });
+}
+
 async function rebootToBootloader() {
   if (!navigator.serial) { flog('webSerialMissingBoot'); return; }
+  if (stamping) { flog('stampBusy'); return; }
+  let port;
   try {
-    const port = await navigator.serial.requestPort({ filters: [{ usbVendorId: 0x2E8A }] });
+    if (pico.connected) {
+      // This page already holds the port (Write/Sync tab). WebSerial cannot
+      // change the baud rate of an open port, so close it and reuse the port.
+      port = pico.port;
+      await disconnect();
+      await sleep(300);
+    } else {
+      port = await navigator.serial.requestPort({ filters: [{ usbVendorId: 0x2E8A }] });
+    }
+  } catch (error) {
+    if (error.name === 'NotFoundError') flog('rebootNoPort');
+    else flog('rebootFailed', { error: error.message });
+    return;
+  }
+  const gone = waitForSerialDisconnect(port, 6000);
+  try {
+    // arduino-pico reboots into BOOTSEL when the line is set to 1200 baud and DTR drops.
     await port.open({ baudRate: 1200 });
-    await port.setSignals({ dataTerminalReady: false });
-    await sleep(150);
-    await port.close();
-    flog('rebootTriggered');
+    try { await port.setSignals({ dataTerminalReady: false }); } catch {}
+    try { await port.close(); } catch {}
   } catch (error) {
     flog('rebootFailed', { error: error.message });
+    if (isSerialBusy(error)) flog('serialBusy');
+    return;
   }
+  if (await gone) flog('rebootTriggered');
+  else flog('rebootNoReaction');
 }
 
 async function flashFirmware() {
   setFlashBusy(true);
   fprogress(0);
+  $('gotoWrite').hidden = true;
   let picoboot = null;
   try {
     const firmware = patchedImage();
@@ -420,10 +487,13 @@ async function flashFirmware() {
 
     await connection.reboot(100);
     fprogress(100);
-    if (picoboot) { await picoboot.disconnect(); picoboot = null; }
+    await picoboot.disconnect();
+    picoboot = null;
     setFlashBusy(false);
     flog('flashDone', { name: settings().nodeName });
     await ensureStamp({ afterFlash: true });
+    flog('flashReady');
+    $('gotoWrite').hidden = false;
   } catch (error) {
     flogError(error);
   } finally {
@@ -434,49 +504,102 @@ async function flashFirmware() {
 
 /* ---------------- announce stamp (RNS 1.6.2+) ---------------- */
 let stamping = false;
+
+function isFirmwarePort(port) {
+  const info = port.getInfo ? port.getInfo() : {};
+  return info.usbVendorId === 0x2E8A && info.usbProductId !== 0x000F;
+}
+
+// Ports granted earlier need no user gesture. After flashing, the Pico needs a
+// few seconds to show up as a serial device again.
+async function findGrantedPort(waitMs) {
+  const deadline = Date.now() + waitMs;
+  while (true) {
+    const ports = await navigator.serial.getPorts().catch(() => []);
+    const port = ports.find(isFirmwarePort);
+    if (port || Date.now() >= deadline) return port || null;
+    await sleep(500);
+  }
+}
+
+// The node answers serial commands only after setup() (WiFi, NTP, identity),
+// which can take up to a minute.
+async function waitForNode(timeoutMs) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline && pico.connected) {
+    pico.drain();
+    try {
+      const info = await pico.ping(3000);
+      // Answers to pings queued during setup() arrive right after the first one.
+      await sleep(300);
+      pico.drain();
+      return info;
+    } catch {}
+  }
+  return null;
+}
+
+// Checks the node's announce stamp and mines/stores a new one if needed.
+// opts.afterFlash: right after flashing (waits for the reboot, never asks for a port)
+// opts.auto: quiet when the stamp is already valid
 async function ensureStamp(opts = {}) {
   if (stamping) return;
   stamping = true;
   const wasConnected = pico.connected;
+  // With an open Write/Sync connection, progress also goes to its status line.
+  const say = (key, params, bad) => {
+    flog(key, params);
+    if (wasConnected) setStatus(key, params, bad);
+  };
   try {
-    if (!navigator.serial) { flog('stampNoSerial'); return; }
-    if (!wasConnected) {
-      // getPorts() works without a user gesture; requestPort() needs a click.
-      const granted = await navigator.serial.getPorts().catch(() => []);
-      const port = granted.find((p) => {
-        const info = p.getInfo ? p.getInfo() : {};
-        return info.usbVendorId === 0x2E8A && info.usbProductId !== 0x000F;
-      });
-      if (!port) {
-        if (opts.afterFlash) { flog('stampNeedClick'); return; }
-        flog('stampConnecting');
-      }
-      await pico.connect(port);
+    if (!navigator.serial) { say('stampNoSerial'); return; }
+    if (wasConnected) {
+      busy = true;
       setConn(true);
-    }
-    // After flashing, the node needs a few seconds to create its identity and boot.
-    let info = null;
-    for (let attempt = 0; attempt < 12 && !info; ++attempt) {
-      try { info = await pico.stampinfo(); }
-      catch (e) {
-        if (attempt === 0) flog('stampWaiting');
-        await sleep(1000);
+    } else {
+      if (opts.afterFlash) flog('stampWaiting');
+      const port = await findGrantedPort(opts.afterFlash ? 15000 : 0);
+      if (!port && opts.afterFlash) { flog('stampNeedClick'); return; }
+      flog('stampConnecting');
+      // A freshly enumerated port (driver still loading) may refuse the first open.
+      for (let attempt = 1; ; ++attempt) {
+        try { await pico.connect(port || undefined); break; }
+        catch (e) {
+          await pico.disconnect();
+          if (!port || attempt >= 3) throw e;
+          await sleep(1500);
+        }
       }
+      if (!await waitForNode(opts.afterFlash ? 90000 : 20000)) throw new Error(t('stampNoResponse'));
     }
-    if (!info) throw new Error(t('stampNoResponse'));
-    if (info.state === 'valid') { flog('stampAlreadyValid', { bits: info.bits }); return; }
-    flog('stampMining', { bits: Stamp.DEFAULT_BITS });
+    const info = await pico.stampinfo();
+    if (info.state === 'valid') {
+      if (!opts.auto) say('stampAlreadyValid', { bits: info.bits });
+      return;
+    }
+    say('stampMining', { bits: Stamp.DEFAULT_BITS });
     const res = await Stamp.mine(info.material, {
-      onProgress: (tries, secs) => flog('stampProgress', { m: (tries / 1e6).toFixed(0), s: secs.toFixed(0) })
+      onProgress: (tries, secs) => {
+        const p = { m: (tries / 1e6).toFixed(0), s: secs.toFixed(0) };
+        flogUpdate('stampProgress', p);
+        if (wasConnected) setStatus('stampProgress', p);
+      }
     });
-    flog('stampStoring');
+    say('stampStoring');
     const bits = await pico.storeStamp(res.stamp);
-    const params = { bits: bits, m: (res.tries / 1e6).toFixed(1), s: res.seconds.toFixed(0) };
-    flog('stampDone', params);
-    if (wasConnected) setStatus('stampDone', params);
+    say('stampDone', { bits: bits, m: (res.tries / 1e6).toFixed(1), s: res.seconds.toFixed(0) });
   } catch (e) {
-    flog('stampFailed', { error: e.message });
+    if (e.name === 'NotFoundError') return; // port chooser cancelled
+    // Right after flashing this is not fatal: connecting in Write/Sync retries it.
+    say(opts.afterFlash ? 'stampDeferred' : 'stampFailed', { error: e.message }, true);
+    if (!wasConnected && isSerialBusy(e)) flog('serialBusy');
   } finally {
+    if (wasConnected) {
+      busy = false;
+      setConn(pico.connected);
+    } else {
+      await pico.disconnect();
+    }
     stamping = false;
   }
 }
@@ -492,6 +615,10 @@ $('download').addEventListener('click', () => {
 });
 $('bootloader').addEventListener('click', rebootToBootloader);
 $('setStamp').addEventListener('click', () => ensureStamp());
+$('gotoWrite').addEventListener('click', () => {
+  history.replaceState(null, '', '#write');
+  location.reload();
+});
 loadFirmware();
 
 /* ---------------- serial protocol (madpico.py compatible) ---------------- */
@@ -504,9 +631,10 @@ class PicoSerial {
     this.rxBytes = 0;
     this._readPump = null;
     this._closed = false;
+    this._lost = false;
   }
 
-  get connected() { return !!this.port && !!this.writer && !this._closed; }
+  get connected() { return !!this.port && !!this.writer && !this._closed && !this._lost; }
 
   async connect(existingPort) {
     if (!navigator.serial) throw new Error(t('webSerialUnsupported'));
@@ -522,6 +650,7 @@ class PicoSerial {
     try { await port.setSignals({ dataTerminalReady: true }); } catch {}
     this.port = port;
     this._closed = false;
+    this._lost = false;
     this.buf = new Uint8Array(0);
     this.rxBytes = 0;
     this.writer = port.writable.getWriter();
@@ -546,6 +675,8 @@ class PicoSerial {
         // disconnect/cancel
       } finally {
         try { reader.releaseLock(); } catch {}
+        // Ended without disconnect(): the device went away (unplugged, rebooted).
+        if (!this._closed) this._lost = true;
       }
     })();
   }
@@ -560,11 +691,16 @@ class PicoSerial {
   async disconnect() {
     this._closed = true;
     try { if (this.reader) await this.reader.cancel(); } catch {}
+    // port.close() fails while the read pump still holds the reader lock
+    try { if (this._readPump) await this._readPump; } catch {}
     try { if (this.writer) { this.writer.releaseLock(); } } catch {}
     try { if (this.port) await this.port.close(); } catch {}
-    this.port = null; this.reader = null; this.writer = null;
+    this.port = null; this.reader = null; this.writer = null; this._readPump = null;
     this.buf = new Uint8Array(0);
   }
+
+  // Drops buffered input, e.g. late answers to commands that timed out.
+  drain() { this.buf = new Uint8Array(0); }
 
   async writeRaw(bytes) {
     if (!this.writer) throw new Error(t('notConnectedErr'));
@@ -577,6 +713,7 @@ class PicoSerial {
 
   async _fill(deadline) {
     // data arrives via pump
+    if (this._lost) throw new Error(t('notConnectedErr'));
     if (Date.now() > deadline) {
       throw new Error(t('noResponseErr', { rx: this.rxBytes }));
     }
@@ -621,9 +758,9 @@ class PicoSerial {
 
   async command(line) { await this.writeLine('!' + line); }
 
-  async ping() {
+  async ping(timeoutMs = 4000) {
     await this.command('ping');
-    return this.checkOk(await this.readLine(4000));
+    return this.checkOk(await this.readLine(timeoutMs));
   }
 
   async ls() {
@@ -865,6 +1002,7 @@ async function refreshPages() {
 }
 
 async function connect() {
+  if (stamping) { setStatus('stampBusy'); return; }
   try {
     setStatus('statusConnecting');
     await pico.connect();
@@ -880,13 +1018,24 @@ async function connect() {
     setConn(true, info);
     setStatus('connectedInfo', { info: info });
     await refreshPages();
-    ensureStamp({ auto: true });
+    await ensureStamp({ auto: true });
   } catch (e) {
+    if (e.name === 'NotFoundError') { setStatus('statusReady'); return; } // chooser cancelled
     setConn(false);
-    const hint = /access denied/i.test(e.message) ? t('serialAccessDenied') : '';
+    let hint = '';
+    if (isSerialBusy(e)) {
+      hint = ' · ' + t('serialBusy') + (hostOs() === 'linux' ? t('serialAccessDenied') : '');
+    }
     setStatus('statusConnectFailed', { error: e.message, hint: hint }, true);
     try { await pico.disconnect(); } catch {}
   }
+}
+
+// Pico unplugged or rebooted while connected
+if (navigator.serial) {
+  navigator.serial.addEventListener('disconnect', (e) => {
+    if (pico.port && e.target === pico.port && !stamping) disconnect();
+  });
 }
 
 async function disconnect() {

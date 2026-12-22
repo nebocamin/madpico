@@ -52,6 +52,7 @@ jobs:
           node tools/test_textconv.mjs
           node tools/test_i18n.mjs
           node tools/test_stamp.mjs
+          node tools/test_serial_flow.mjs
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3

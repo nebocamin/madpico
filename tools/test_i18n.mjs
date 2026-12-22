@@ -24,7 +24,15 @@ for (const key of de) {
 const html = fs.readFileSync(path.join(root, 'web/index.html'), 'utf8');
 const used = new Set();
 for (const m of html.matchAll(/data-i18n(?:-html|-placeholder|-title)?="([A-Za-z0-9_]+)"/g)) used.add(m[1]);
-for (const m of html.matchAll(/\bt\(\s*'([A-Za-z0-9_]+)'/g)) used.add(m[1]);
+for (const m of html.matchAll(/\b(?:t|flog|flogUpdate|say|setStatus|setFwInfo)\(\s*'([A-Za-z0-9_]+)'/g)) used.add(m[1]);
+// keys inside lookup tables, e.g. LOG_CLASS = { flashReady: 'ready' } and USB_DENIED_HINT = { linux: 'flashAccessDenied' }
+for (const table of ['LOG_CLASS', 'USB_DENIED_HINT']) {
+	const body = html.match(new RegExp('const ' + table + ' = \\{([\\s\\S]*?)\\};'));
+	assert.ok(body, 'lookup table not found: ' + table);
+	const re = table === 'LOG_CLASS' ? /([A-Za-z0-9_]+):/g : /:\s*'([A-Za-z0-9_]+)'/g;
+	for (const m of body[1].matchAll(re)) used.add(m[1]);
+}
+used.add('flashAccessDeniedOther');
 for (const mode of ['Md', 'Mu', 'Gmi']) used.add('placeholder' + mode);
 for (const key of used) {
 	assert.ok(key in dict.de, 'missing DE key: ' + key);

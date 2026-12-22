@@ -119,17 +119,40 @@ patched page behave as before.
 
 1. Enter SSID, password, TCP target (host/port) and node name. Leave the TCP
    host empty to disable the TCP interface. Only 2.4 GHz WiFi is supported.
-2. Put the Pico 2 W into BOOTSEL mode (hold BOOTSEL while plugging in), or use
-   the "Per USB neu starten" button while the old firmware is running.
-3. Click "Firmware flashen", select the `RP2350 Boot` device and wait for the
+2. Put the Pico 2 W into BOOTSEL mode (hold BOOTSEL while plugging in), or
+   click "Reboot via USB (bootloader)" while madpico (or any arduino-pico
+   firmware with USB serial) is running. That does the usual 1200-baud touch
+   over WebSerial; an open Write / Sync connection is closed first.
+3. Click "Flash firmware", select the `RP2350 Boot` device and wait for the
    erase/write/verify/reboot steps. Once the node boots, the page automatically
    computes the announce stamp over USB serial and stores it — if the browser
-   has no serial permission yet, click "Set announce stamp" (one click). The
-   page also offers a configured UF2 download for browsers without WebUSB.
+   has no serial permission yet, this happens when you connect in Write / Sync,
+   or click "Set announce stamp". The log ends with "Flashing complete – the
+   Pico is ready to use" and a button to continue to Write / Sync. The page also
+   offers a configured UF2 download for browsers without WebUSB.
 
 Flashing only overwrites the firmware sectors: the node identity and pages in
-LittleFS are kept. Windows and macOS need no driver for the RP2350. WebUSB
-requires HTTPS or localhost.
+LittleFS are kept. WebUSB and WebSerial require HTTPS or localhost.
+
+#### Browsers and operating systems
+
+The web app needs a desktop Chromium browser (Chrome, Edge, Opera …). Firefox
+and Safari have neither WebUSB nor WebSerial: there only the UF2 download
+works, and the stamp has to be set with `tools/madpico.py stamp` afterwards.
+
+| | Linux | macOS | Windows 10/11 |
+|---|---|---|---|
+| Flashing (WebUSB) | udev rule, see below | no driver needed | no driver needed: the RP2350 bootloader requests WinUSB itself |
+| Serial: sync, stamp, reboot button | user in `dialout` (Arch: `uucp`) | no driver needed | built-in `usbser` driver |
+| UF2 fallback | copy to the `RP2350` drive | copy in Finder | copy in Explorer |
+
+The app is developed and tested on Linux. macOS and Windows use the same
+browser APIs and need no extra setup, but are less tested. On Windows, WebUSB
+only works with WinUSB: if Zadig was once used to install libusbK or
+libusb-win32 for `RP2350 Boot (Interface 1)`, switch it back to WinUSB (or
+remove the device in Device Manager and reconnect). On every OS, only one
+program can hold the serial port: close serial monitors, Thonny or other
+browser tabs connected to the Pico.
 
 On Linux, `USBDevice.open()` fails with `Access denied` unless the user can
 write to the RP2350 bootloader device (`2e8a:000f`). Install the usual picotool
@@ -179,7 +202,8 @@ WebSerial needs HTTPS or localhost (Chrome/Edge).
 The flasher uses the MIT-licensed
 [pico⚡flash](https://github.com/piersfinlayson/picoflash) PICOBOOT library,
 vendored in `web/vendor/picoflash/`. Test the UF2 patcher with
-`node tools/test_web_flasher.js`.
+`node tools/test_web_flasher.js`; `node tools/test_serial_flow.mjs` runs the
+reboot button and the announce-stamp flow against a simulated node.
 
 ## Configuration
 
