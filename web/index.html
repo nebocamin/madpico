@@ -1,281 +1,893 @@
 <!doctype html>
-<html lang="de">
+<html lang="de" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>madpico – Setup & Pages</title>
+<title>madpico – dein Mini-Server fürs Reticulum-Netz</title>
+<meta name="description" content="Turn a Raspberry Pi Pico 2 W into a tiny page server for the Reticulum network – set up, install and write pages right in the browser.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%230f7c66'/%3E%3Cpath d='M9 21L16 11L23 21' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='9' cy='21' r='3.2' fill='white'/%3E%3Ccircle cx='16' cy='11' r='3.2' fill='white'/%3E%3Ccircle cx='23' cy='21' r='3.2' fill='white'/%3E%3C/svg%3E">
+<script>
+// Apply the colour theme before the first paint (saved choice, else system setting).
+(function () {
+  try {
+    var saved = localStorage.getItem('madpico.theme');
+    var dark = saved ? saved === 'dark' : !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+  } catch (e) {}
+})();
+</script>
 <style>
 :root {
+  --bg: #f6f4ef;
+  --bg-glow-1: rgba(15, 124, 102, .11);
+  --bg-glow-2: rgba(233, 162, 59, .13);
+  --surface: #ffffff;
+  --surface-2: #faf8f4;
+  --surface-3: #f1ede6;
+  --line: #e7e1d7;
+  --line-strong: #d7cfc2;
+  --text: #1e2a32;
+  --muted: #5d6a74;
+  --primary: #0f7c66;
+  --primary-hover: #0b6755;
+  --primary-soft: #e1f3ec;
+  --primary-ink: #ffffff;
+  --accent: #b86f0e;
+  --accent-soft: #fdf1dd;
+  --danger: #bf3a2b;
+  --danger-soft: #fdece9;
+  --info: #2c6aa6;
+  --info-soft: #e8f1fa;
+  --ok: #1d8656;
+  --ok-soft: #e3f5eb;
+  --code-bg: #f3efe8;
+  --board: #1f8b52;
+  --shadow-sm: 0 1px 2px rgba(30, 42, 50, .07);
+  --shadow: 0 1px 2px rgba(30, 42, 50, .05), 0 8px 24px rgba(30, 42, 50, .07);
+  --focus: 0 0 0 3px rgba(15, 124, 102, .28);
+  --radius: 18px;
+  --radius-sm: 11px;
+  --mono: ui-monospace, "SFMono-Regular", "JetBrains Mono", "Cascadia Mono", Consolas, "Liberation Mono", monospace;
+  color-scheme: light;
+}
+[data-theme="dark"] {
+  --bg: #11161b;
+  --bg-glow-1: rgba(60, 198, 162, .10);
+  --bg-glow-2: rgba(240, 180, 92, .06);
+  --surface: #192028;
+  --surface-2: #151b22;
+  --surface-3: #212a33;
+  --line: #29333d;
+  --line-strong: #37434f;
+  --text: #e7edf2;
+  --muted: #9dabb7;
+  --primary: #3cc6a2;
+  --primary-hover: #5cd5b5;
+  --primary-soft: #163a31;
+  --primary-ink: #05271e;
+  --accent: #f0b45c;
+  --accent-soft: #3a2d17;
+  --danger: #ff8f7e;
+  --danger-soft: #3b201c;
+  --info: #84bbf0;
+  --info-soft: #172839;
+  --ok: #62d49c;
+  --ok-soft: #153022;
+  --code-bg: #121820;
+  --board: #1c7a49;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, .35);
+  --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 10px 28px rgba(0, 0, 0, .28);
+  --focus: 0 0 0 3px rgba(60, 198, 162, .35);
   color-scheme: dark;
-  --bg: #12161b; --bg2: #0f1318; --card: #1a2028; --line: #2d3742;
-  --fg: #e7edf3; --dim: #9aa7b4; --accent: #58c2a8; --accent2: #3ea88f;
-  --danger: #ffb454; --warn: #f0c36a;
 }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.55 system-ui, -apple-system, sans-serif; }
-header { padding: 1rem 1.25rem; border-bottom: 1px solid var(--line); background: #161c23; position: sticky; top: 0; z-index: 5; }
-header .inner { max-width: 1180px; margin: 0 auto; display: flex; gap: 1rem; align-items: center; justify-content: space-between; flex-wrap: wrap; }
-h1 { margin: 0; font-size: 1.25rem; font-weight: 700; letter-spacing: .01em; }
-h1 span { color: var(--accent); }
-.sub { color: var(--dim); font-size: .9rem; margin-top: .15rem; }
-nav { display: flex; gap: .4rem; flex-wrap: wrap; }
-.tab { padding: .55rem .9rem; border: 1px solid var(--line); border-radius: .45rem; background: transparent; color: var(--dim); cursor: pointer; font: inherit; }
-.tab.active { background: #22303a; color: var(--fg); border-color: #44606a; }
-.tab:hover { color: var(--fg); }
-main { max-width: 1180px; margin: 0 auto; padding: 1rem 1.25rem 3rem; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; scroll-padding-top: 5.5rem; }
+@media (max-width: 820px) { html { scroll-padding-top: 8.5rem; } }
+body {
+  margin: 0; color: var(--text); background-color: var(--bg);
+  background-image:
+    radial-gradient(900px 520px at -5% -10%, var(--bg-glow-1), transparent 62%),
+    radial-gradient(800px 460px at 105% -5%, var(--bg-glow-2), transparent 58%);
+  background-repeat: no-repeat;
+  font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, Cantarell, "Noto Sans", "Helvetica Neue", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+a { color: var(--primary); text-underline-offset: 3px; }
+a:hover { color: var(--primary-hover); }
+h1, h2, h3, h4 { line-height: 1.25; margin: 0; }
+p { margin: .55rem 0; }
+code, kbd, pre { font-family: var(--mono); }
+code { font-size: .88em; background: var(--code-bg); padding: .1rem .36rem; border-radius: 6px; }
+strong { font-weight: 700; }
+.muted { color: var(--muted); }
+.sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+.icon { width: 1.15em; height: 1.15em; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vertical-align: -.2em; }
+
+/* ---------- top bar ---------- */
+.topbar {
+  position: sticky; top: 0; z-index: 30;
+  background: var(--surface);
+  background: color-mix(in srgb, var(--surface) 86%, transparent);
+  backdrop-filter: saturate(1.4) blur(10px); -webkit-backdrop-filter: saturate(1.4) blur(10px);
+  border-bottom: 1px solid var(--line);
+}
+.topbar-inner { max-width: 1180px; margin: 0 auto; padding: .65rem 1.25rem; display: flex; align-items: center; gap: 1rem; }
+.brand { display: flex; align-items: center; gap: .65rem; text-decoration: none; color: var(--text); flex: none; }
+.brand:hover { color: var(--text); }
+.logo { width: 2.3rem; height: 2.3rem; color: var(--primary); flex: none; }
+.brand-text { display: flex; flex-direction: column; line-height: 1.15; }
+.brand-text strong { font-size: 1.15rem; letter-spacing: -.01em; }
+.brand-text small { color: var(--muted); font-size: .8rem; }
+.tabs { display: flex; gap: .3rem; flex: 1; justify-content: center; }
+.tab {
+  display: inline-flex; align-items: center; gap: .5rem; padding: .5rem .95rem; border-radius: 999px;
+  border: 1px solid transparent; background: transparent; color: var(--muted);
+  font: inherit; font-weight: 600; font-size: .95rem; cursor: pointer; white-space: nowrap;
+  transition: background .15s, color .15s;
+}
+.tab:hover { background: var(--surface-3); color: var(--text); }
+.tab.active { background: var(--primary-soft); color: var(--primary); }
+.tab:focus-visible { outline: none; box-shadow: var(--focus); }
+.tab-num {
+  width: 1.45rem; height: 1.45rem; border-radius: 50%; display: inline-grid; place-items: center;
+  font-size: .78rem; font-weight: 700; background: var(--surface-3); color: var(--muted);
+}
+.tab.active .tab-num { background: var(--primary); color: var(--primary-ink); }
+.tools { display: flex; align-items: center; gap: .45rem; flex: none; }
+@media (max-width: 820px) {
+  .topbar-inner { flex-wrap: wrap; padding: .55rem 1rem; }
+  .brand-text small { display: none; }
+  .tabs { order: 3; flex-basis: 100%; justify-content: flex-start; overflow-x: auto; padding-bottom: .15rem; }
+  .tools { margin-left: auto; }
+}
+@media (max-width: 480px) {
+  .tabs { gap: .1rem; }
+  .tab { padding: .42rem .55rem; gap: .35rem; font-size: .88rem; }
+}
+
+/* ---------- layout ---------- */
+main { max-width: 1180px; margin: 0 auto; padding: 1.6rem 1.25rem 1rem; }
 .view { display: none; }
-.view.active { display: block; }
-.grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
-@media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
-.card { background: var(--card); border: 1px solid var(--line); border-radius: .7rem; padding: 1rem 1.1rem; margin: 0 0 1rem; }
-.card h2 { font-size: 1.02rem; margin: 0 0 .75rem; }
-.card h3 { font-size: .92rem; margin: .9rem 0 .4rem; color: var(--dim); font-weight: 600; }
-p { margin: .5rem 0; color: var(--dim); }
-label { display: block; margin: .75rem 0; font-weight: 600; font-size: .92rem; }
-label small { font-weight: 400; color: var(--dim); }
-input, select, textarea { display: block; width: 100%; margin-top: .3rem; padding: .6rem .7rem; border: 1px solid var(--line); border-radius: .4rem; background: #10151a; color: var(--fg); font: inherit; }
-input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
-.row { display: flex; gap: .8rem; }
-.row > * { flex: 1; min-width: 0; }
-@media (max-width: 600px) { .row { flex-direction: column; gap: 0; } }
-button { padding: .6rem 1rem; margin: .25rem .35rem .25rem 0; border: 1px solid var(--line); border-radius: .4rem; background: #27313b; color: var(--fg); font: inherit; cursor: pointer; }
-button:hover:not(:disabled) { border-color: #5a7a86; }
-button:disabled { opacity: .5; cursor: default; }
-button.primary { background: var(--accent); border-color: var(--accent); color: #0c1512; font-weight: 700; }
-button.primary:hover:not(:disabled) { background: var(--accent2); }
-button.ghost { background: transparent; }
-button.small { padding: .35rem .65rem; font-size: .85rem; }
-progress { width: 100%; height: .7rem; accent-color: var(--accent); }
-pre.log { white-space: pre-wrap; word-break: break-word; background: #0f1419; border: 1px solid var(--line); border-radius: .4rem; padding: .7rem; min-height: 4.5rem; max-height: 14rem; overflow: auto; font-size: .82rem; margin: .5rem 0 0; }
-pre.log .ready { color: var(--accent); font-weight: 700; border-top: 1px solid var(--line); margin-top: .35rem; padding-top: .35rem; }
+.view.active { display: block; animation: fadein .25s ease; }
+#setupView, #helpView { max-width: 880px; margin: 0 auto; }
+@keyframes fadein { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.card {
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+  box-shadow: var(--shadow); padding: 1.5rem 1.6rem; margin: 0 0 1.25rem;
+}
+@media (max-width: 640px) { .card { padding: 1.15rem 1.1rem; border-radius: 15px; } main { padding: 1rem .8rem; } }
+
+/* ---------- buttons ---------- */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
+  padding: .65rem 1.1rem; border-radius: 12px; border: 1px solid var(--line-strong);
+  background: var(--surface); color: var(--text); font: inherit; font-weight: 600; line-height: 1.3;
+  cursor: pointer; text-decoration: none; transition: background .15s, border-color .15s, box-shadow .15s, transform .06s;
+}
+.btn:hover:not(:disabled) { border-color: var(--primary); color: var(--text); }
+.btn:active:not(:disabled) { transform: translateY(1px); }
+.btn:focus-visible { outline: none; box-shadow: var(--focus); }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+.btn-primary { background: var(--primary); border-color: var(--primary); color: var(--primary-ink); box-shadow: 0 6px 16px -6px var(--primary); }
+.btn-primary:hover:not(:disabled) { background: var(--primary-hover); border-color: var(--primary-hover); color: var(--primary-ink); }
+.btn-secondary { background: var(--surface-2); }
+.btn-ghost { background: transparent; border-color: transparent; color: var(--muted); }
+.btn-ghost:hover:not(:disabled) { background: var(--surface-3); border-color: transparent; color: var(--text); }
+.btn-lg { padding: .9rem 1.6rem; font-size: 1.07rem; border-radius: 14px; }
+.btn-sm { padding: .42rem .8rem; font-size: .9rem; border-radius: 10px; }
+.btn-block { width: 100%; }
+.btn kbd { font-size: .7rem; font-weight: 600; padding: .05rem .35rem; border-radius: 5px; border: 1px solid rgba(255, 255, 255, .45); opacity: .85; }
+.icon-btn {
+  display: inline-grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 10px;
+  border: 1px solid transparent; background: transparent; color: var(--muted); cursor: pointer; padding: 0;
+}
+.icon-btn:hover:not(:disabled) { background: var(--surface-3); color: var(--text); }
+.icon-btn:focus-visible { outline: none; box-shadow: var(--focus); }
+.icon-btn:disabled { opacity: .4; cursor: not-allowed; }
+.icon-btn.copied, .btn.copied { color: var(--ok); }
+.linklike {
+  background: none; border: 0; padding: 0; color: var(--primary); font: inherit; font-weight: 600;
+  text-decoration: underline; text-underline-offset: 3px; cursor: pointer;
+}
+.linklike:disabled { opacity: .5; cursor: not-allowed; }
+.segmented { display: inline-flex; padding: 3px; gap: 3px; border-radius: 12px; background: var(--surface-3); border: 1px solid var(--line); }
+.segmented button {
+  border: 0; background: transparent; padding: .45rem .9rem; border-radius: 9px; font: inherit;
+  font-weight: 600; font-size: .92rem; color: var(--muted); cursor: pointer;
+}
+.segmented button:hover:not(.active) { color: var(--text); }
+.segmented button.active { background: var(--surface); color: var(--text); box-shadow: var(--shadow-sm); }
+.segmented button:focus-visible { outline: none; box-shadow: var(--focus); }
+.segmented.small { border-radius: 10px; }
+.segmented.small button { padding: .25rem .55rem; font-size: .8rem; border-radius: 7px; }
+
+/* ---------- forms ---------- */
+.field { margin: 0 0 1rem; }
+.field label, .field .label { display: block; font-weight: 650; margin-bottom: .35rem; }
+input, textarea, select {
+  width: 100%; padding: .72rem .9rem; border: 1px solid var(--line-strong); border-radius: var(--radius-sm);
+  background: var(--surface-2); color: var(--text); font: inherit;
+  transition: border-color .15s, box-shadow .15s, background .15s;
+}
+input::placeholder, textarea::placeholder { color: var(--muted); opacity: .75; }
+input:focus, textarea:focus, select:focus { outline: none; border-color: var(--primary); box-shadow: var(--focus); background: var(--surface); }
+input.invalid { border-color: var(--danger); background: var(--danger-soft); }
+.help { font-size: .88rem; color: var(--muted); margin: .4rem 0 0; }
+.field-error { color: var(--danger); font-size: .9rem; font-weight: 600; margin: .4rem 0 0; }
+.field-ok { color: var(--ok); font-size: .9rem; font-weight: 600; margin: .4rem 0 0; }
+.input-wrap { position: relative; }
+.input-wrap input { padding-right: 3rem; }
+.input-wrap .icon-btn { position: absolute; right: .3rem; top: 50%; transform: translateY(-50%); }
+.fields { display: grid; gap: 0 1.2rem; }
+.fields.two { grid-template-columns: 1fr 1fr; }
+.fields.host-port { grid-template-columns: 1fr 8.5rem; }
+@media (max-width: 640px) { .fields.two, .fields.host-port { grid-template-columns: 1fr; } }
+
+/* ---------- hero ---------- */
+.hero {
+  display: grid; grid-template-columns: 1.4fr 1fr; gap: 1.6rem; padding: 2rem;
+  background: linear-gradient(140deg, var(--surface) 0%, var(--surface) 52%, var(--primary-soft) 140%);
+}
+.hero h1 { font-size: 1.9rem; letter-spacing: -.02em; margin-bottom: .7rem; }
+.lead { font-size: 1.06rem; color: var(--muted); }
+.lead strong { color: var(--text); }
+.badges { display: flex; flex-wrap: wrap; gap: .4rem; margin: 1rem 0 .4rem; }
+.badges > span {
+  display: inline-flex; align-items: center; gap: .35rem; font-size: .82rem; font-weight: 650;
+  padding: .28rem .7rem; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); color: var(--muted);
+}
+.badges .icon { color: var(--primary); }
+.hero-link { display: inline-block; margin-top: .6rem; font-weight: 650; }
+.needs { background: var(--surface-2); border: 1px solid var(--line); border-radius: 15px; padding: 1.1rem 1.2rem; align-self: start; }
+.needs h2 { font-size: 1rem; margin-bottom: .6rem; }
+.needs-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .7rem; }
+.needs-list li { display: flex; gap: .7rem; align-items: flex-start; font-size: .95rem; line-height: 1.45; }
+.needs-list .icon { color: var(--primary); margin-top: .1rem; width: 1.3rem; height: 1.3rem; }
+@media (max-width: 760px) { .hero { grid-template-columns: 1fr; padding: 1.4rem; } .hero h1 { font-size: 1.55rem; } }
+
+/* ---------- callouts ---------- */
+.callout { display: flex; gap: .8rem; align-items: flex-start; padding: .95rem 1.1rem; border-radius: 13px; border: 1px solid var(--line); margin: 0 0 1.25rem; }
+.callout > .icon { margin-top: .2rem; width: 1.35rem; height: 1.35rem; }
+.callout p { margin: 0; }
+.callout.info { background: var(--info-soft); border-color: color-mix(in srgb, var(--info) 30%, transparent); }
+.callout.info > .icon { color: var(--info); }
+.callout.warn { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 30%, transparent); }
+.callout.warn > .icon { color: var(--accent); }
+.callout.danger { background: var(--danger-soft); border-color: color-mix(in srgb, var(--danger) 30%, transparent); }
+.callout.danger > .icon { color: var(--danger); }
+.note { display: flex; gap: .55rem; align-items: flex-start; font-size: .9rem; color: var(--muted); margin: .4rem 0 0; }
+.note .icon { margin-top: .2rem; color: var(--primary); }
+
+/* ---------- steps ---------- */
+.step-head { display: flex; gap: 1rem; align-items: flex-start; margin-bottom: 1.1rem; }
+.step-num {
+  flex: none; width: 2.5rem; height: 2.5rem; border-radius: 50%; display: grid; place-items: center;
+  background: var(--primary-soft); color: var(--primary); font-weight: 800; font-size: 1.1rem;
+  transition: background .2s, color .2s;
+}
+.step-num .icon { display: none; width: 1.3rem; height: 1.3rem; stroke-width: 3; }
+.step.done .step-num { background: var(--primary); color: var(--primary-ink); }
+.step.done .step-num .n { display: none; }
+.step.done .step-num .icon { display: block; }
+.step-head h2 { font-size: 1.25rem; }
+.step-sub { margin: .15rem 0 0; color: var(--muted); }
+.link-row { display: flex; flex-wrap: wrap; gap: .5rem; margin: .7rem 0 .4rem; }
+details.mini { margin: .2rem 0 1rem; }
+details.mini > summary { cursor: pointer; color: var(--primary); font-weight: 650; font-size: .95rem; }
+details.mini[open] > summary { margin-bottom: .4rem; }
+pre.code {
+  background: var(--code-bg); border: 1px solid var(--line); border-radius: 11px; padding: .85rem 1rem; margin: 0;
+  overflow: auto; font-size: .85rem; line-height: 1.55; white-space: pre;
+}
+.code-wrap { position: relative; margin: .6rem 0; }
+.code-wrap pre.code { padding-top: 2.9rem; }
+.code-wrap .copy-btn { position: absolute; top: .4rem; right: .4rem; background: var(--surface); border: 1px solid var(--line); }
+
+/* install */
+.install-grid { display: grid; grid-template-columns: 170px 1fr; gap: 1.5rem; align-items: center; margin-bottom: 1.2rem; }
+.pico-figure { margin: 0; color: var(--text); }
+.pico-figure svg { width: 100%; height: auto; display: block; }
+.bootsel-ring { animation: ring 1.8s ease-in-out infinite; }
+@keyframes ring { 0%, 100% { opacity: 1; } 50% { opacity: .2; } }
+.howto { margin: 0; padding: 0; list-style: none; counter-reset: howto; display: flex; flex-direction: column; gap: .7rem; }
+.howto li { counter-increment: howto; display: flex; gap: .7rem; align-items: flex-start; }
+.howto li::before {
+  content: counter(howto); flex: none; width: 1.6rem; height: 1.6rem; border-radius: 50%; margin-top: .05rem;
+  display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); font-weight: 800; font-size: .85rem;
+}
+@media (max-width: 640px) { .install-grid { grid-template-columns: 1fr; } .pico-figure { max-width: 150px; margin: 0 auto; } }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: .8rem 1rem; }
+.fw-status { display: inline-flex; align-items: center; gap: .4rem; color: var(--muted); font-size: .9rem; }
+.fw-status.ok { color: var(--ok); }
+.fw-status.bad { color: var(--danger); }
+.reboot-hint { margin-top: .9rem; font-size: .93rem; color: var(--muted); }
+.progress-box { margin: 1.3rem 0 .3rem; padding: 1.1rem 1.1rem .9rem; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--line); }
+.phases { list-style: none; display: flex; margin: 0 0 1rem; padding: 0; counter-reset: ph; }
+.phases li { flex: 1; display: flex; flex-direction: column; align-items: center; gap: .35rem; font-size: .83rem; color: var(--muted); text-align: center; position: relative; }
+.phases li::before {
+  counter-increment: ph; content: counter(ph); position: relative; z-index: 1;
+  width: 1.85rem; height: 1.85rem; border-radius: 50%; display: grid; place-items: center;
+  background: var(--surface); color: var(--muted); font-weight: 700; font-size: .85rem; border: 2px solid var(--line-strong);
+}
+.phases li + li::after { content: ''; position: absolute; top: .86rem; right: 50%; width: 100%; height: 2px; background: var(--line-strong); }
+.phases li.active { color: var(--text); font-weight: 650; }
+.phases li.active::before { border-color: var(--primary); color: var(--primary); animation: pulse 1.6s ease-in-out infinite; }
+.phases li.done::before { content: "\2713"; background: var(--primary); border-color: var(--primary); color: var(--primary-ink); }
+.phases li.done::after, .phases li.active::after { background: var(--primary); }
+.phases li.failed::before { content: "!"; background: var(--danger); border-color: var(--danger); color: #fff; animation: none; }
+@keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--primary) 45%, transparent); } 50% { box-shadow: 0 0 0 7px transparent; } }
+.bar { height: .65rem; border-radius: 999px; background: var(--surface-3); overflow: hidden; }
+.bar-fill { height: 100%; width: 0; border-radius: 999px; background: linear-gradient(90deg, var(--primary), var(--primary-hover)); transition: width .3s ease; }
+.status-line { margin: .8rem 0 0; min-height: 1.6em; font-weight: 550; }
+.status-line.ok, .status-line.ready { color: var(--ok); }
+.status-line.bad { color: var(--danger); }
+.status-line.warnline { color: var(--accent); }
+.result-error { margin-top: 1.1rem; }
+.result-error p + p { margin-top: .45rem; }
+.result-error .tech { font-size: .85rem; color: var(--muted); word-break: break-word; }
+.success {
+  text-align: center; padding: 1.8rem 1.3rem; margin-top: 1.2rem; border-radius: 16px;
+  background: var(--ok-soft); border: 1px solid color-mix(in srgb, var(--ok) 32%, transparent);
+}
+.success-icon { width: 3.6rem; height: 3.6rem; margin: 0 auto .7rem; border-radius: 50%; background: var(--ok); color: #fff; display: grid; place-items: center; animation: pop .4s ease; }
+.success-icon .icon { width: 2rem; height: 2rem; stroke-width: 3; }
+@keyframes pop { from { transform: scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
+.success h3 { font-size: 1.4rem; margin-bottom: .3rem; }
+.success p { max-width: 36rem; margin-left: auto; margin-right: auto; }
+.success .actions { justify-content: center; margin-top: 1.1rem; }
+.address-row { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .4rem .6rem; margin: .6rem 0 0; }
+.address-row code { font-size: .92rem; padding: .3rem .6rem; background: var(--surface); border: 1px solid var(--line); word-break: break-all; }
+details.more { margin-top: 1.2rem; border-top: 1px dashed var(--line-strong); padding-top: .9rem; }
+details.more > summary { cursor: pointer; color: var(--muted); font-weight: 650; }
+details.more > summary:hover { color: var(--text); }
+details.more[open] > summary { margin-bottom: .6rem; }
+.extra { padding: .2rem 0 .4rem; }
+.extra + .extra { border-top: 1px solid var(--line); margin-top: .8rem; padding-top: 1rem; }
+.extra h4 { font-size: 1rem; margin-bottom: .2rem; }
+pre.log {
+  white-space: pre-wrap; word-break: break-word; background: var(--code-bg); border: 1px solid var(--line);
+  border-radius: 11px; padding: .75rem .9rem; margin: 0; max-height: 15rem; overflow: auto; font-size: .8rem; line-height: 1.55;
+}
+pre.log .ready, pre.log .ok { color: var(--ok); font-weight: 700; }
 pre.log .bad { color: var(--danger); }
-pre.log .warnline { color: #e3b778; }
-.hint { font-size: .86rem; color: var(--dim); }
-.warn { border-left: 3px solid var(--danger); padding-left: .75rem; }
-.ok { color: var(--accent); }
-.bad { color: var(--danger); }
-.pill { display: inline-block; padding: .15rem .55rem; border-radius: 999px; font-size: .78rem; border: 1px solid var(--line); color: var(--dim); }
-.pill.on { color: #bff0e4; border-color: #2e6b5c; background: #162a25; }
+pre.log .warnline { color: var(--accent); }
 
-/* Editor layout */
-.editor-shell { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 1rem; align-items: stretch; }
-@media (max-width: 980px) { .editor-shell { grid-template-columns: 1fr; } }
-.sidebar .card { height: 100%; }
-.page-list { list-style: none; padding: 0; margin: .5rem 0 0; max-height: 320px; overflow: auto; border: 1px solid var(--line); border-radius: .4rem; background: #10151a; }
-.page-list li { padding: .5rem .65rem; border-bottom: 1px solid #1f2730; cursor: pointer; font-size: .88rem; display: flex; justify-content: space-between; gap: .5rem; }
-.page-list li:last-child { border-bottom: 0; }
-.page-list li:hover { background: #182028; }
-.page-list li.active { background: #1c2d33; color: #c9f3e8; }
-.page-list .meta { color: var(--dim); font-size: .78rem; white-space: nowrap; }
-.page-list .empty { color: var(--dim); cursor: default; }
-.toolbar { display: flex; gap: .5rem; align-items: flex-end; flex-wrap: wrap; margin-bottom: .6rem; }
-.toolbar .grow { flex: 1 1 180px; min-width: 0; }
-.toolbar label { margin: 0; }
-.editor-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; min-height: 58vh; }
+/* ---------- write view ---------- */
+.conn-card { display: flex; justify-content: space-between; align-items: center; gap: 1rem 1.5rem; flex-wrap: wrap; padding: 1.2rem 1.5rem; }
+.conn-state { display: flex; gap: .95rem; align-items: flex-start; min-width: 0; flex: 1 1 380px; }
+.conn-state h2 { font-size: 1.15rem; }
+.conn-state p { margin: .2rem 0 0; color: var(--muted); }
+.dot { width: .85rem; height: .85rem; border-radius: 50%; background: var(--line-strong); margin-top: .4rem; flex: none; box-shadow: 0 0 0 5px var(--surface-3); }
+.dot.on { background: var(--ok); box-shadow: 0 0 0 5px var(--ok-soft); }
+.conn-details { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .65rem; }
+.chip { display: inline-flex; align-items: center; gap: .45rem; padding: .2rem .3rem .2rem .75rem; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); font-size: .85rem; color: var(--muted); max-width: 100%; }
+.chip code { background: none; padding: 0; color: var(--text); overflow: hidden; text-overflow: ellipsis; }
+.chip .icon-btn { width: 1.9rem; height: 1.9rem; }
+.chip.plain { padding-right: .75rem; }
+.meter { width: 4.5rem; height: .45rem; border-radius: 999px; background: var(--surface-3); overflow: hidden; display: inline-block; }
+.meter > span { display: block; height: 100%; width: 0; background: var(--primary); border-radius: 999px; }
+.conn-card.nudge { animation: nudge .9s ease 2; }
+@keyframes nudge { 0%, 100% { box-shadow: var(--shadow); } 50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 40%, transparent), var(--shadow); } }
+.offline-note { margin: -.5rem 0 1.25rem .3rem; font-size: .9rem; color: var(--muted); }
+.editor-shell { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 1.25rem; align-items: start; }
+@media (max-width: 960px) { .editor-shell { grid-template-columns: 1fr; } }
+.sidebar { padding: 1.2rem; }
+.side-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: .7rem; }
+.side-head h3 { font-size: 1.02rem; }
+.page-list { list-style: none; margin: .8rem 0 .4rem; padding: 0; display: flex; flex-direction: column; gap: .25rem; max-height: 55vh; overflow: auto; }
+.page-list button {
+  width: 100%; display: flex; align-items: center; gap: .5rem; padding: .55rem .7rem; border-radius: 10px;
+  border: 1px solid transparent; background: transparent; color: var(--text); font: inherit; font-size: .94rem; text-align: left; cursor: pointer;
+}
+.page-list button:hover { background: var(--surface-3); }
+.page-list button:focus-visible { outline: none; box-shadow: var(--focus); }
+.page-list li.active button { background: var(--primary-soft); color: var(--primary); font-weight: 650; }
+.page-list .pname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.page-list .meta { color: var(--muted); font-size: .78rem; white-space: nowrap; font-weight: 400; }
+.page-list .empty { color: var(--muted); font-size: .9rem; padding: .4rem .2rem; }
+.badge { font-size: .7rem; padding: .08rem .45rem; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-weight: 700; white-space: nowrap; }
+.editor { padding: 1.3rem 1.4rem; }
+.editor-top { display: flex; gap: .4rem 1.2rem; flex-wrap: wrap; align-items: flex-end; }
+.editor-top .field { margin: 0; }
+.editor-top .segmented button { padding: .62rem .95rem; }
+.name-field { flex: 1 1 260px; }
+.affix { display: flex; align-items: stretch; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface-2); overflow: hidden; transition: border-color .15s, box-shadow .15s; }
+.affix:focus-within { border-color: var(--primary); box-shadow: var(--focus); background: var(--surface); }
+.affix input { border: 0; border-radius: 0; background: transparent; box-shadow: none !important; padding-left: .5rem; padding-right: .5rem; min-width: 0; }
+.affix span { display: flex; align-items: center; padding: 0 .65rem; color: var(--muted); font-family: var(--mono); font-size: .88rem; background: var(--surface-3); }
+.mode-help { margin: .7rem 0 0; }
+.toolbar { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; margin: 1rem 0 .85rem; }
+.spacer { flex: 1; }
+.menu { position: relative; }
+.menu > summary { list-style: none; }
+.menu > summary::-webkit-details-marker { display: none; }
+.menu-pop {
+  position: absolute; right: 0; top: calc(100% + .4rem); z-index: 25; min-width: 16rem; padding: .4rem;
+  border-radius: 13px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow);
+  display: flex; flex-direction: column;
+}
+.menu-pop button {
+  display: flex; align-items: center; gap: .55rem; text-align: left; padding: .55rem .7rem; border: 0; border-radius: 9px;
+  background: transparent; color: var(--text); font: inherit; font-size: .94rem; cursor: pointer;
+}
+.menu-pop button:hover:not(:disabled) { background: var(--surface-3); }
+.menu-pop button:disabled { opacity: .45; cursor: not-allowed; }
+.menu-pop button.danger { color: var(--danger); }
+.menu-label { font-size: .72rem; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); padding: .45rem .7rem .15rem; font-weight: 700; }
+.menu-pop hr { border: 0; border-top: 1px solid var(--line); margin: .35rem .2rem; }
+.editor-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
 .editor-grid.single { grid-template-columns: 1fr; }
+@media (max-width: 760px) { .editor-grid { grid-template-columns: 1fr; } }
 .editor-pane { display: flex; flex-direction: column; min-width: 0; }
-.editor-pane label { margin: 0 0 .3rem; display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; }
-.editor-pane textarea { flex: 1; min-height: 52vh; resize: vertical; font: 13px/1.55 ui-monospace, SFMono-Regular, Consolas, monospace; tab-size: 2; }
-#micronOut { background: #0d1116; color: #cfd8e3; }
-.statusbar { margin-top: .6rem; display: flex; gap: .8rem; align-items: center; flex-wrap: wrap; font-size: .84rem; color: var(--dim); }
-.statusbar .spacer { flex: 1; }
-
-/* Mode switch */
-.mode-switch { display: inline-flex; padding: 2px; gap: 2px; border: 1px solid var(--line); border-radius: .5rem; background: #10151a; }
-.mode-switch button { margin: 0; border: 0; padding: .45rem .85rem; border-radius: .35rem; background: transparent; color: var(--dim); font-weight: 600; font-size: .88rem; }
-.mode-switch button:hover:not(.active) { color: var(--fg); border: 0; }
-.mode-switch button.active { background: #29423c; color: #c9f3e8; box-shadow: inset 0 0 0 1px #3a6b5d; }
-body[data-mode="mu"] .template-box, body[data-mode="gmi"] .template-box { display: none !important; }
-
-/* Focus mode */
-body.focus header .sub, body.focus nav .tab:not([data-view="write"]),
-body.focus #setupView, body.focus .sidebar, body.focus .setup-hint { display: none !important; }
-body.focus header { padding: .6rem 1rem; }
-body.focus main { max-width: 1400px; padding: .6rem 1rem 1rem; }
+.editor-pane > label { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; font-weight: 650; margin-bottom: .4rem; font-size: .92rem; }
+.editor-pane textarea {
+  flex: 1; min-height: 52vh; resize: vertical; padding: 1rem 1.1rem; border-radius: 13px;
+  font: 15px/1.7 var(--mono); tab-size: 2;
+}
+#micronOut { background: var(--code-bg); }
+.statusbar { display: flex; gap: .5rem 1rem; flex-wrap: wrap; align-items: baseline; margin-top: .75rem; font-size: .92rem; color: var(--muted); }
+#editorStatus { font-weight: 550; }
+#editorStatus.bad { color: var(--danger); }
+#editorStatus.ok { color: var(--ok); }
+#charMeta { font-size: .85rem; }
+.cheat h3 { font-size: 1.05rem; margin-bottom: .6rem; }
+.cheat table { width: 100%; border-collapse: collapse; font-size: .93rem; }
+.cheat th { text-align: left; color: var(--muted); font-weight: 700; font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; padding: .3rem .6rem; }
+.cheat td { padding: .5rem .6rem; border-top: 1px solid var(--line); vertical-align: top; }
+.cheat td:first-child { width: 46%; }
+body:not([data-mode="md"]) .cheat-md, body:not([data-mode="gmi"]) .cheat-gmi, body:not([data-mode="mu"]) .cheat-mu { display: none; }
+body.focus .topbar, body.focus #connCard, body.focus .offline-note, body.focus .sidebar,
+body.focus .cheat, body.focus footer, body.focus #writeWarning { display: none !important; }
+body.focus main { padding-top: 1rem; }
 body.focus .editor-shell { grid-template-columns: 1fr; }
-body.focus .editor-grid { min-height: calc(100vh - 150px); }
-body.focus .editor-grid.single { grid-template-columns: 1fr; }
-body.focus .editor-pane textarea { min-height: calc(100vh - 190px); }
-body.focus .focus-hide, body.focus .template-box { display: none !important; }
+body.focus .editor-pane textarea { min-height: calc(100vh - 260px); }
+
+/* ---------- help ---------- */
+.help-intro h1 { font-size: 1.7rem; margin-bottom: .3rem; }
+.faq-item { padding: 0; overflow: hidden; margin-bottom: .8rem; }
+.faq-item > summary {
+  cursor: pointer; padding: 1.1rem 1.4rem; font-weight: 700; font-size: 1.05rem; list-style: none;
+  display: flex; justify-content: space-between; align-items: center; gap: 1rem;
+}
+.faq-item > summary::-webkit-details-marker { display: none; }
+.faq-item > summary::after { content: "+"; font-size: 1.5rem; font-weight: 400; line-height: 1; color: var(--primary); transition: transform .2s; flex: none; }
+.faq-item[open] > summary::after { transform: rotate(45deg); }
+.faq-item > summary:hover { background: var(--surface-2); }
+.faq-body { padding: 0 1.4rem 1.2rem; }
+.faq-body h4 { font-size: 1rem; margin: 1rem 0 .2rem; }
+.faq-body ul { padding-left: 1.2rem; margin: .5rem 0; }
+.faq-body li { margin: .35rem 0; }
+
+footer { max-width: 1180px; margin: 1rem auto 2.5rem; padding: 0 1.25rem; color: var(--muted); font-size: .88rem; text-align: center; }
+footer a { color: inherit; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
 </style>
 </head>
-<body>
-<header>
-  <div class="inner">
-    <div>
-      <h1><span>madpico</span> · <span data-i18n="headerTitle">Setup & Seiten</span></h1>
-      <div class="sub" data-i18n="headerSub">Pico 2 W flashen, dann Markdown, Gemtext oder Micron schreiben und als Micron-Seite auf den Node syncen.</div>
-    </div>
-    <nav style="display:flex; align-items:center; gap:.5rem;">
-      <button class="tab active" data-view="setup" data-i18n="tabSetup">1. Setup / Flashen</button>
-      <button class="tab" data-view="write" data-i18n="tabWrite">2. Schreiben / Sync</button>
-      <div class="mode-switch" role="group" aria-label="Language / Sprache">
+<body data-mode="md">
+<svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-logo" viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="currentColor"/><path d="M9 21L16 11L23 21" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="9" cy="21" r="3.2" fill="#fff"/><circle cx="16" cy="11" r="3.2" fill="#fff"/><circle cx="23" cy="21" r="3.2" fill="#fff"/></symbol>
+  <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M2.5 8.8a14 14 0 0 1 19 0"/><path d="M5.5 12.2a9.5 9.5 0 0 1 13 0"/><path d="M8.7 15.5a5 5 0 0 1 6.6 0"/><circle cx="12" cy="19" r="1.3" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></symbol>
+  <symbol id="i-chip" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9.5 2.5v3.5M14.5 2.5v3.5M9.5 18v3.5M14.5 18v3.5M2.5 9.5H6M2.5 14.5H6M18 9.5h3.5M18 14.5h3.5"/></symbol>
+  <symbol id="i-usb" viewBox="0 0 24 24"><path d="M9 2.5h6v5H9z"/><path d="M7 7.5h10v5a5 5 0 0 1-10 0z"/><path d="M12 17.5v4"/></symbol>
+  <symbol id="i-browser" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 9h18"/><circle cx="6.5" cy="6.6" r=".9" fill="currentColor" stroke="none"/><circle cx="9.3" cy="6.6" r=".9" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2.5L4.5 13.5H11l-1 8 8.5-11H12z"/></symbol>
+  <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1.1.9-1.1 1.6v.4"/><circle cx="12" cy="16.8" r="1.1" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3.5l9.5 16.5h-19z"/><path d="M12 10v4.5"/><circle cx="12" cy="17.2" r="1.1" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><circle cx="12" cy="7.8" r="1.1" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M3 3l18 18"/><path d="M10.6 5.6c.5-.1.9-.1 1.4-.1 6.4 0 10 6.5 10 6.5a17 17 0 0 1-3.1 3.8M6.6 6.6C3.7 8.4 2 12 2 12s3.6 6.5 10 6.5c1.6 0 3-.4 4.2-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5.5A1.5 1.5 0 0 1 6.5 4H15"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.6-3.8"/><path d="M4.5 3.5v4h4"/><path d="M4 13a8 8 0 0 0 14.6 3.8"/><path d="M19.5 20.5v-4h-4"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6L6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4L6 18M18 6l1.4-1.4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></symbol>
+  <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15.5V4"/><path d="M7.5 8.5L12 4l4.5 4.5"/><path d="M4 15.5v3a1.5 1.5 0 0 0 1.5 1.5h13a1.5 1.5 0 0 0 1.5-1.5v-3"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11.5"/><path d="M7.5 11L12 15.5l4.5-4.5"/><path d="M4 15.5v3a1.5 1.5 0 0 0 1.5 1.5h13a1.5 1.5 0 0 0 1.5-1.5v-3"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16.5 6.5l2.5 2.5"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10.2A4.2 4.2 0 0 1 12 7.2a4.2 4.2 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></symbol>
+  <symbol id="i-focus" viewBox="0 0 24 24"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/></symbol>
+</svg>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="#setup" data-goto="setup">
+      <svg class="logo" aria-hidden="true"><use href="#i-logo"/></svg>
+      <span class="brand-text"><strong>madpico</strong><small data-i18n="tagline">Dein Mini-Server fürs Reticulum-Netz</small></span>
+    </a>
+    <nav class="tabs" role="tablist">
+      <button type="button" class="tab active" data-view="setup" role="tab" aria-selected="true"><span class="tab-num">1</span><span data-i18n="tabSetup">Einrichten</span></button>
+      <button type="button" class="tab" data-view="write" role="tab" aria-selected="false"><span class="tab-num">2</span><span data-i18n="tabWrite">Seiten schreiben</span></button>
+      <button type="button" class="tab" data-view="help" role="tab" aria-selected="false"><svg class="icon" aria-hidden="true"><use href="#i-help"/></svg><span data-i18n="tabHelp">Hilfe</span></button>
+    </nav>
+    <div class="tools">
+      <div class="segmented small" role="group" aria-label="Sprache / Language">
         <button type="button" id="langDe" class="active" title="Deutsch">DE</button>
         <button type="button" id="langEn" title="English">EN</button>
       </div>
-    </nav>
+      <button type="button" id="themeToggle" class="icon-btn" data-i18n-title="themeToggle" title="Hell / Dunkel"><svg class="icon" aria-hidden="true"><use id="themeIcon" href="#i-moon"/></svg></button>
+    </div>
   </div>
 </header>
 
 <main>
-  <!-- SETUP VIEW -->
+  <!-- ================= SET UP ================= -->
   <section id="setupView" class="view active">
-    <div class="grid">
+    <div class="card hero">
       <div>
-        <div class="card">
-          <h2 data-i18n="wifiCardTitle">WLAN & Node konfigurieren</h2>
-          <p data-i18n="wifiCardDesc">Diese Werte werden vor dem Flashen in die Firmware geschrieben. Der Pico verbindet sich damit beim ersten Start.</p>
-          <form id="config">
-            <label><span data-i18n="ssid">SSID des WLANs</span> <small data-i18n="ssidHint">(nur 2,4 GHz)</small>
-              <input id="ssid" maxlength="31" required autocomplete="off" data-i18n-placeholder="ssidPlaceholder" placeholder="z. B. mein-wlan">
-            </label>
-            <label><span data-i18n="password">WLAN-Passwort</span> <small data-i18n="passwordHint">(bei offenen Netzen leer)</small>
-              <input id="password" type="password" maxlength="63" autocomplete="new-password">
-            </label>
-            <div class="row">
-              <label><span data-i18n="tcpTarget">TCP-Ziel</span> <small data-i18n="tcpTargetHint">(rnsd / Transport-Node)</small>
-                <input id="tcpHost" maxlength="63" data-i18n-placeholder="tcpPlaceholder" placeholder="192.168.1.10 oder host.example.org">
-              </label>
-              <label><span data-i18n="port">Port</span>
-                <input id="tcpPort" type="number" min="1" max="65535" value="4242">
-              </label>
-            </div>
-            <label><span data-i18n="nodeName">Knotenname in NomadNet</span>
-              <input id="nodeName" maxlength="31" value="madpico">
-            </label>
-            <p class="hint" data-i18n="tcpHint">Leer gelassenes TCP-Ziel bedeutet: kein TCP-Interface. Für die meisten Setups brauchst du einen rnsd oder öffentlichen Transport-Node.</p>
-            <div style="margin-top:.8rem">
-              <button type="submit" id="flash" class="primary" disabled data-i18n="flashBtn">Firmware flashen</button>
-              <button type="button" id="download" disabled data-i18n="downloadUf2">Konfigurierte UF2 herunterladen</button>
-            </div>
-          </form>
+        <h1 data-i18n="heroTitle">Willkommen! Dein eigener Node in drei Schritten.</h1>
+        <p class="lead" data-i18n-html="heroLead">madpico macht aus einem <strong>Raspberry Pi Pico 2 W</strong> einen kleinen, stromsparenden Server für das <strong>Reticulum</strong>-Netz.</p>
+        <div class="badges">
+          <span><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg><span data-i18n="badgeTime">ca. 5 Minuten</span></span>
+          <span><svg class="icon" aria-hidden="true"><use href="#i-key"/></svg><span data-i18n="badgeNoAccount">kein Konto nötig</span></span>
+          <span><svg class="icon" aria-hidden="true"><use href="#i-heart"/></svg><span data-i18n="badgeOpen">freie Software</span></span>
         </div>
-
-        <div class="card">
-          <h2 data-i18n="bootloaderTitle">Pico in den Bootloader bringen</h2>
-          <p data-i18n-html="bootloaderDesc"><strong>BOOTSEL</strong> gedrückt halten, Pico per USB anschließen, dann loslassen. Wenn die alte Firmware noch läuft, reicht der Button (1200-Baud-Reset).</p>
-          <button type="button" id="bootloader" data-i18n="bootloaderBtn">Per USB neu starten (Bootloader)</button>
-          <p id="fwinfo" class="hint" style="margin-top:.7rem" data-i18n="fwLoading">Firmware wird geladen …</p>
-        </div>
+        <a class="hero-link" href="#help" data-goto="help" data-anchor="faqWhat" data-i18n="heroMore">Neu bei Reticulum? Hier kurz erklärt →</a>
       </div>
-
-      <div>
-        <div class="card">
-          <h2 data-i18n="progressTitle">Flash-Fortschritt</h2>
-          <progress id="progress" value="0" max="100"></progress>
-          <pre id="flashLog" class="log" aria-live="polite"></pre>
-          <button type="button" id="gotoWrite" class="primary" style="margin-top:.7rem" hidden data-i18n="gotoWriteBtn">Weiter zu „2. Schreiben / Sync“ (lädt die Seite neu)</button>
-          <p class="hint warn" style="margin-top:.8rem" data-i18n="warnCredentials">Die Zugangsdaten liegen unverschlüsselt im Firmware-Flash. Node-Identität und gespeicherte Seiten im LittleFS bleiben beim Flashen erhalten.</p>
-        </div>
-
-        <div class="card">
-          <h2 data-i18n="afterTitle">Danach</h2>
-          <p data-i18n-html="afterDesc">Nach dem ersten Start erstellt der Node seine Identität und Default-Seiten. Dann kannst du im Tab <strong>Schreiben / Sync</strong> den Pico per USB verbinden und eigene Seiten hochladen.</p>
-          <p class="hint" data-i18n="stampInfo">Der Announce-Stamp (RNS 1.6.2+) wird nach dem Flashen automatisch per USB-Serial berechnet und auf den Node geschrieben. Falls der Browser noch keinen Serial-Port freigegeben hat, klick auf „Announce-Stamp setzen“.</p>
-          <button type="button" id="setStamp" class="small" style="margin-top:.7rem" data-i18n="stampBtn">Announce-Stamp setzen</button>
-        </div>
+      <div class="needs">
+        <h2 data-i18n="needsTitle">Das brauchst du</h2>
+        <ul class="needs-list">
+          <li><svg class="icon" aria-hidden="true"><use href="#i-chip"/></svg><span data-i18n-html="needPico">einen Raspberry Pi Pico 2 W</span></li>
+          <li><svg class="icon" aria-hidden="true"><use href="#i-usb"/></svg><span data-i18n-html="needCable">ein USB-Kabel, das Daten überträgt</span></li>
+          <li><svg class="icon" aria-hidden="true"><use href="#i-browser"/></svg><span data-i18n-html="needBrowser">einen Computer mit Chrome oder Edge</span></li>
+          <li><svg class="icon" aria-hidden="true"><use href="#i-wifi"/></svg><span data-i18n-html="needWifi">Name und Passwort deines WLANs</span></li>
+        </ul>
       </div>
     </div>
-  </section>
-  <!-- WRITE / SYNC VIEW -->
-  <section id="writeView" class="view">
-    <div class="editor-shell">
-      <aside class="sidebar">
-        <div class="card">
-          <h2 data-i18n="connTitle">Node-Verbindung</h2>
-          <p class="hint" data-i18n-html="connHint">Verbinde den Pico per USB. Der Browser spricht das gleiche Serial-Protokoll wie <code>tools/madpico.py</code>.</p>
-          <div>
-            <button id="connectBtn" class="primary" data-i18n="connectBtn">Pico verbinden</button>
-            <button id="disconnectBtn" class="ghost" disabled data-i18n="disconnectBtn">Trennen</button>
-          </div>
-          <p style="margin-top:.7rem"><span id="connPill" class="pill" data-i18n="notConnected">nicht verbunden</span></p>
 
-          <h3 data-i18n="pagesOnPico">Seiten auf dem Pico</h3>
-          <div style="display:flex; gap:.4rem; flex-wrap:wrap;">
-            <button id="refreshPages" class="small" disabled data-i18n="refresh">Aktualisieren</button>
-            <button id="newPage" class="small" data-i18n="newPage">Neue Seite</button>
+    <div id="browserWarning" class="callout warn" hidden>
+      <svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg>
+      <p id="browserWarningText"></p>
+    </div>
+
+    <form id="config" novalidate>
+      <!-- Step 1: WiFi -->
+      <section class="card step" id="step1">
+        <div class="step-head">
+          <span class="step-num"><span class="n">1</span><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></span>
+          <div>
+            <h2 data-i18n="step1Title">Mit deinem WLAN verbinden</h2>
+            <p class="step-sub" data-i18n="step1Sub">Damit dein Pico ins Internet kommt.</p>
           </div>
-          <ul id="pageList" class="page-list">
-            <li class="empty" data-i18n="notConnectedYet">Noch nicht verbunden.</li>
-          </ul>
-          <p class="hint" data-i18n-html="pageListHint">Klick lädt den lokalen Entwurf. „Vom Pico laden“ holt die <code>.mu</code>-Datei und schaltet automatisch in den Micron-Modus.</p>
         </div>
+        <div class="fields two">
+          <div class="field">
+            <label for="ssid" data-i18n="ssidLabel">WLAN-Name (SSID)</label>
+            <input id="ssid" maxlength="32" autocomplete="off" spellcheck="false" data-i18n-placeholder="ssidPlaceholder" placeholder="z. B. MeinWLAN">
+            <p class="help" data-i18n="ssidHelp">Nur 2,4-GHz-Netze.</p>
+            <p class="field-error" id="ssidError" hidden></p>
+          </div>
+          <div class="field">
+            <label for="password" data-i18n="passwordLabel">WLAN-Passwort</label>
+            <div class="input-wrap">
+              <input id="password" type="password" maxlength="64" autocomplete="new-password" spellcheck="false">
+              <button type="button" id="togglePassword" class="icon-btn" title="Passwort anzeigen"><svg class="icon" aria-hidden="true"><use id="pwIcon" href="#i-eye"/></svg></button>
+            </div>
+            <p class="help" data-i18n="passwordHelp">Leer lassen, wenn dein WLAN offen ist.</p>
+            <p class="field-error" id="passwordError" hidden></p>
+          </div>
+        </div>
+        <p class="note"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg><span data-i18n="privacyNote">Deine Angaben bleiben auf deinem Computer und dem Pico.</span></p>
+      </section>
+
+      <!-- Step 2: entry point + name -->
+      <section class="card step" id="step2">
+        <div class="step-head">
+          <span class="step-num"><span class="n">2</span><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></span>
+          <div>
+            <h2 data-i18n="step2Title">Einen Einstiegspunkt ins Netz wählen</h2>
+            <p class="step-sub" data-i18n="step2Sub">Darüber ist dein Node für alle anderen erreichbar.</p>
+          </div>
+        </div>
+        <p data-i18n-html="step2Intro">Dein Pico verbindet sich übers Internet mit einem anderen Reticulum-Knoten.</p>
+        <div class="link-row">
+          <a class="btn btn-secondary btn-sm" href="https://directory.rns.recipes/" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true"><use href="#i-external"/></svg>directory.rns.recipes</a>
+          <a class="btn btn-secondary btn-sm" href="https://rmap.world/" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true"><use href="#i-external"/></svg>rmap.world</a>
+        </div>
+        <p class="help" data-i18n-html="step2Pick">Nimm einen Eintrag vom Typ TCP oder Backbone.</p>
+        <div class="fields host-port" style="margin-top:1rem">
+          <div class="field">
+            <label for="tcpHost" data-i18n="hostLabel">Adresse</label>
+            <input id="tcpHost" maxlength="400" autocomplete="off" spellcheck="false" data-i18n-placeholder="hostPlaceholder" placeholder="z. B. reticulum.example.org">
+            <p class="field-ok" id="hostParsed" hidden></p>
+            <p class="field-error" id="tcpHostError" hidden></p>
+          </div>
+          <div class="field">
+            <label for="tcpPort" data-i18n="portLabel">Port</label>
+            <input id="tcpPort" type="number" min="1" max="65535" value="4242" inputmode="numeric">
+            <p class="field-error" id="tcpPortError" hidden></p>
+          </div>
+        </div>
+        <details class="mini">
+          <summary data-i18n="ownRnsdSummary">Ich habe meinen eigenen Reticulum-Rechner (rnsd)</summary>
+          <p data-i18n-html="ownRnsdText">Trag dieses Interface ein:</p>
+          <div class="code-wrap">
+            <pre class="code" id="rnsdSnippet"></pre>
+            <button type="button" class="btn btn-sm copy-btn" data-copy="rnsdSnippet"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span data-i18n="copy">Kopieren</span></button>
+          </div>
+          <p class="help" data-i18n-html="ownRnsdTransport">Der Rechner braucht selbst eine Verbindung ins Netz.</p>
+        </details>
+        <div class="field">
+          <label for="nodeName" data-i18n="nodeNameLabel">Name deines Nodes</label>
+          <input id="nodeName" maxlength="31" value="madpico" spellcheck="false">
+          <p class="help" data-i18n="nodeNameHelp">So sehen dich andere in NomadNet.</p>
+          <p class="field-error" id="nodeNameError" hidden></p>
+        </div>
+      </section>
+
+      <!-- Step 3: install -->
+      <section class="card step" id="step3">
+        <div class="step-head">
+          <span class="step-num"><span class="n">3</span><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></span>
+          <div>
+            <h2 data-i18n="step3Title">madpico auf den Pico installieren</h2>
+            <p class="step-sub" data-i18n="step3Sub">Dauert etwa eine Minute.</p>
+          </div>
+        </div>
+        <div class="install-grid">
+          <figure class="pico-figure">
+            <svg viewBox="0 0 190 250" role="img" aria-label="Raspberry Pi Pico 2 W – BOOTSEL">
+              <path d="M60 2V24" stroke="#7a838d" stroke-width="7" stroke-linecap="round"/>
+              <rect x="50" y="17" width="20" height="13" rx="2.5" fill="#a5adb6"/>
+              <rect x="12" y="30" width="96" height="212" rx="9" fill="var(--board)" stroke="rgba(0,0,0,.18)" stroke-width="2"/>
+              <line x1="21" y1="45" x2="21" y2="232" stroke="#e8c46e" stroke-width="5" stroke-dasharray="4 5.4"/>
+              <line x1="99" y1="45" x2="99" y2="232" stroke="#e8c46e" stroke-width="5" stroke-dasharray="4 5.4"/>
+              <rect x="47" y="30" width="26" height="13" rx="2" fill="#cfd4da" stroke="#8d959e"/>
+              <rect x="40" y="98" width="40" height="40" rx="3" fill="#24292f"/>
+              <text x="60" y="122" font-size="7.5" fill="#97a1ab" text-anchor="middle" font-family="ui-monospace, monospace">RP2350</text>
+              <rect x="33" y="168" width="54" height="44" rx="3" fill="#cfd5db" stroke="#a5adb6"/>
+              <circle class="bootsel-ring" cx="78" cy="64" r="14" fill="none" stroke="#f0a43a" stroke-width="3.5"/>
+              <rect x="70" y="57" width="16" height="14" rx="2.5" fill="#f8f8f6" stroke="#9aa0a6"/>
+              <circle cx="78" cy="64" r="3.8" fill="#e3e5e8" stroke="#9aa0a6"/>
+              <path d="M93 64H121" stroke="currentColor" stroke-width="1.6" stroke-dasharray="3 2.5"/>
+              <text x="124" y="68.5" font-size="12.5" font-weight="700" fill="currentColor" font-family="system-ui, sans-serif">BOOTSEL</text>
+            </svg>
+          </figure>
+          <ol class="howto">
+            <li><span data-i18n-html="howto1">BOOTSEL-Taste gedrückt halten …</span></li>
+            <li><span data-i18n-html="howto2">… Pico anstecken, loslassen.</span></li>
+            <li><span data-i18n-html="howto3">madpico installieren klicken.</span></li>
+          </ol>
+        </div>
+        <div class="actions">
+          <button type="submit" id="flash" class="btn btn-primary btn-lg" disabled><svg class="icon" aria-hidden="true"><use href="#i-bolt"/></svg><span data-i18n="flashBtn">madpico installieren</span></button>
+          <span id="fwinfo" class="fw-status" data-i18n="fwLoading">Installationsdatei wird geladen …</span>
+        </div>
+        <p class="reboot-hint"><span data-i18n="rebootHint">Läuft schon madpico?</span> <button type="button" id="bootloader" class="linklike" data-i18n="bootloaderBtn">in den Installationsmodus neu starten</button></p>
+
+        <div id="installProgress" class="progress-box" hidden>
+          <ol id="phaseList" class="phases">
+            <li data-phase="connect"><span data-i18n="phaseConnect">Verbinden</span></li>
+            <li data-phase="write"><span data-i18n="phaseWrite">Installieren</span></li>
+            <li data-phase="verify"><span data-i18n="phaseVerify">Prüfen</span></li>
+            <li data-phase="restart"><span data-i18n="phaseRestart">Neustart</span></li>
+            <li data-phase="finish"><span data-i18n="phaseFinish">Einrichten</span></li>
+          </ol>
+          <div class="bar" id="progressBar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="progressFill" class="bar-fill"></div></div>
+        </div>
+        <p id="flashStatus" class="status-line" aria-live="polite"></p>
+
+        <div id="installError" class="callout danger result-error" hidden>
+          <svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg>
+          <div>
+            <p><strong data-i18n="errorTitle">Das hat leider nicht geklappt.</strong> <span id="installErrorText"></span></p>
+            <p id="installErrorHint"></p>
+            <p class="tech" id="installErrorDetails"></p>
+            <p><a href="#help" data-goto="help" data-anchor="faqTrouble" data-i18n="errorMoreHelp">Mehr Tipps in der Hilfe →</a></p>
+          </div>
+        </div>
+
+        <div id="installDone" class="success" hidden>
+          <div class="success-icon"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></div>
+          <h3 id="doneTitle"></h3>
+          <p data-i18n="doneText">Dein Pico verbindet sich jetzt mit dem WLAN.</p>
+          <div id="doneAddressRow" class="address-row" hidden>
+            <span data-i18n="addressLabel">Adresse deines Nodes</span>
+            <code id="doneAddress"></code>
+            <button type="button" class="btn btn-ghost btn-sm" data-copy="doneAddress"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span data-i18n="copy">Kopieren</span></button>
+          </div>
+          <p id="doneAddressLater" class="muted" data-i18n="addressLater" hidden>Die Adresse siehst du nach dem Verbinden.</p>
+          <div class="actions">
+            <button type="button" id="gotoWrite" class="btn btn-primary btn-lg"><svg class="icon" aria-hidden="true"><use href="#i-pencil"/></svg><span data-i18n="gotoWriteBtn">Jetzt deine erste Seite schreiben</span></button>
+            <a class="btn btn-secondary" href="#help" data-goto="help" data-anchor="faqSee" data-i18n="seePageBtn">So siehst du deine Seite</a>
+          </div>
+        </div>
+
+        <details class="more">
+          <summary data-i18n="altSummary">Andere Wege &amp; Extras</summary>
+          <div class="extra">
+            <h4 data-i18n="altUf2Title">Installationsdatei herunterladen</h4>
+            <p class="help" data-i18n-html="altUf2Text">Für Browser ohne USB-Zugriff.</p>
+            <button type="button" id="download" class="btn btn-secondary btn-sm" disabled><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span data-i18n="downloadUf2">Installationsdatei herunterladen</span></button>
+          </div>
+          <div class="extra">
+            <h4 data-i18n="altStampTitle">Announce-Stamp prüfen</h4>
+            <p class="help" data-i18n="altStampText">Passiert normalerweise automatisch.</p>
+            <button type="button" id="setStamp" class="btn btn-secondary btn-sm"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span data-i18n="stampBtn">Announce-Stamp prüfen</span></button>
+          </div>
+          <div class="extra">
+            <h4 data-i18n="detailsSummary">Technische Details</h4>
+            <pre id="flashLog" class="log" aria-live="off"></pre>
+          </div>
+        </details>
+        <p class="note"><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg><span data-i18n="warnCredentials">Gut zu wissen: Das WLAN-Passwort liegt unverschlüsselt auf dem Pico.</span></p>
+      </section>
+    </form>
+  </section>
+
+  <!-- ================= WRITE ================= -->
+  <section id="writeView" class="view">
+    <div id="writeWarning" class="callout warn" hidden>
+      <svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg>
+      <p id="writeWarningText"></p>
+    </div>
+    <div id="connCard" class="card conn-card">
+      <div class="conn-state">
+        <span id="connDot" class="dot"></span>
+        <div style="min-width:0">
+          <h2 id="connTitle">Pico verbinden</h2>
+          <p id="connText"></p>
+          <div id="connDetails" class="conn-details" hidden>
+            <span id="addressChip" class="chip"><span data-i18n="addressShort">Adresse</span> <code id="connAddress"></code><button type="button" class="icon-btn" data-copy="connAddress" data-i18n-title="copy" title="Kopieren"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg></button></span>
+            <span id="storageChip" class="chip plain"><span data-i18n="storageLabel">Speicher</span> <span class="meter"><span id="storageFill"></span></span> <span id="storageText"></span></span>
+          </div>
+        </div>
+      </div>
+      <div class="actions">
+        <button type="button" id="connectBtn" class="btn btn-primary"><svg class="icon" aria-hidden="true"><use href="#i-usb"/></svg><span data-i18n="connectBtn">Pico verbinden</span></button>
+        <button type="button" id="disconnectBtn" class="btn btn-ghost" hidden data-i18n="disconnectBtn">Trennen</button>
+      </div>
+    </div>
+    <p id="offlineNote" class="offline-note" data-i18n="offlineNote">Du kannst auch ohne Pico schreiben.</p>
+
+    <div class="editor-shell">
+      <aside class="card sidebar">
+        <div class="side-head">
+          <h3 data-i18n="pagesTitle">Deine Seiten</h3>
+          <button type="button" id="refreshPages" class="icon-btn" disabled data-i18n-title="refresh" title="Aktualisieren"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg></button>
+        </div>
+        <button type="button" id="newPage" class="btn btn-secondary btn-sm btn-block"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg><span data-i18n="newPage">Neue Seite</span></button>
+        <ul id="pageList" class="page-list"></ul>
+        <p class="help" data-i18n="pageListHint">Klick auf eine Seite, um sie zu bearbeiten.</p>
       </aside>
 
-      <div>
-        <div class="card">
-          <div class="toolbar">
-            <div class="mode-switch" role="group" data-i18n-title="modeGroup" title="Eingabemodus">
+      <div class="card editor">
+        <div class="editor-top">
+          <div class="field name-field">
+            <label for="pageName" data-i18n="pageName">Seitenname</label>
+            <div class="affix"><span>/page/</span><input id="pageName" spellcheck="false" autocomplete="off" data-i18n-placeholder="pageNamePlaceholder" placeholder="index"><span>.mu</span></div>
+          </div>
+          <div class="field">
+            <span class="label" data-i18n="formatLabel">Format</span>
+            <div class="segmented" role="group" data-i18n-title="modeGroup" title="Format wählen">
               <button type="button" id="modeMd" class="active">Markdown</button>
-              <button type="button" id="modeMu">Micron</button>
               <button type="button" id="modeGmi">Gemtext</button>
+              <button type="button" id="modeMu">Micron</button>
             </div>
-            <div class="grow">
-              <label><span data-i18n="pageName">Seitenname</span> <small data-i18n-html="pageNameHint">(wird zu <code>/page/&lt;name&gt;.mu</code>)</small>
-                <input id="pageName" data-i18n-placeholder="pageNamePlaceholder" placeholder="z. B. index oder notizen/idee" spellcheck="false">
-              </label>
-            </div>
-            <div class="template-box" style="min-width:150px">
-              <label><span data-i18n="template">Vorlage</span>
-                <select id="templateSelect">
-                  <option value="blank" data-i18n="tplBlank">Leer</option>
-                  <option value="note" data-i18n="tplNote">Notiz</option>
-                  <option value="log" data-i18n="tplLog">Logbuch-Eintrag</option>
-                  <option value="index" data-i18n="tplIndex">Index-Seite</option>
-                </select>
-              </label>
-            </div>
-            <div class="template-box" style="display:flex; gap:.4rem; align-items:flex-end; flex-wrap:wrap;">
-              <button id="applyTemplate" class="small focus-hide" data-i18n="insertTemplate">Einfügen</button>
-            </div>
-          </div>
-
-          <div class="toolbar" style="margin-top:-.2rem;">
-            <button id="saveSync" class="primary" disabled data-i18n="saveSync">Speichern &amp; auf Pico syncen</button>
-            <button id="loadFromPico" disabled data-i18n="loadFromPico">Vom Pico laden</button>
-            <button id="downloadMu" class="ghost" data-i18n="downloadMu">Als .mu herunterladen</button>
-            <button id="deleteFromPico" class="ghost" disabled data-i18n="deleteBtn">Löschen</button>
-            <span style="flex:1"></span>
-            <button id="undoConvert" class="small ghost" style="display:none;" data-i18n-title="undoConvertTitle" title="Letzte Modus-Umwandlung rückgängig machen" data-i18n="undoConvert">↶ Umwandlung zurück</button>
-            <button id="togglePreview" class="small" data-i18n="togglePreviewOn">Vorschau</button>
-            <button id="toggleFocus" class="small" data-i18n="toggleFocusOn">Fokus-Modus</button>
-          </div>
-
-          <div id="editorGrid" class="editor-grid single">
-            <div class="editor-pane">
-              <label id="editorLabel">Markdown <small id="mdMeta" class="hint"></small></label>
-              <textarea id="mdInput" spellcheck="false" placeholder="# Meine Seite
-
-Schreib hier in Markdown...
-
-- Wird beim Speichern nach Micron (.mu) konvertiert
-- Und direkt per USB auf den Pico hochgeladen"></textarea>
-            </div>
-            <div class="editor-pane preview-pane" id="previewPane" style="display:none;">
-              <label><span data-i18n="previewLabel">Micron-Vorschau</span> <small class="hint" data-i18n="previewHint">das wird auf den Pico geschrieben</small></label>
-              <textarea id="micronOut" readonly spellcheck="false"></textarea>
-            </div>
-          </div>
-
-          <div class="statusbar">
-            <span id="editorStatus" data-i18n="statusReady">Bereit.</span>
-            <span class="spacer"></span>
-            <span id="charMeta" class="hint"></span>
           </div>
         </div>
+        <p class="help" data-i18n="pageNameHelp">„index“ ist deine Startseite.</p>
+        <p id="modeHelp" class="help mode-help"></p>
 
-        <div class="card setup-hint">
-          <h2 data-i18n="modesTitle">Drei Modi – umschalten wandelt den Text um</h2>
-          <p data-i18n-html="modesIntro">Ein Klick auf <strong>Markdown</strong>, <strong>Micron</strong> oder <strong>Gemtext</strong> konvertiert den aktuellen Editor-Text in das gewählte Format, sodass du direkt weiter tippen kannst. Bei Bedarf macht „↶ Umwandlung zurück“ den Wechsel rückgängig.</p>
-          <p data-i18n-html="modesMd"><strong>Markdown:</strong> <code>#</code>, <code>**fett**</code>, <code>[Link](ziel.mu)</code>, Listen und Code-Blöcke → beim Speichern nach Micron (<code>.mu</code>) umgewandelt und per USB-Serial (<code>!put</code>) auf den Pico geladen.</p>
-          <p data-i18n-html="modesGmi"><strong>Gemtext</strong> (Gemini): <code>#</code>, <code>* Liste</code>, <code>=&gt; ziel.gmi Label</code>, <code>```</code> → ebenfalls beim Speichern nach Micron umgewandelt; lokale <code>.gmi</code>-Links werden zu <code>:/page/*.mu</code>.</p>
-          <p data-i18n-html="modesMu"><strong>Micron:</strong> Genau das, was im Editor steht, wird <em>unverändert</em> (1:1, ohne Escapen oder Konvertieren) auf den Pico geschrieben. Ideal für bestehende <code>.mu</code>-Seiten und direktes Micron-Markup.</p>
-          <p class="hint" data-i18n="modesHint">„Vom Pico laden“ schaltet automatisch auf Micron, damit vorhandener Micron-Code nicht zerstört wird. Entwürfe werden pro Modus getrennt im Browser gespeichert; die Konvertierung läuft komplett lokal.</p>
+        <div class="toolbar">
+          <button type="button" id="saveSync" class="btn btn-primary"><svg class="icon" aria-hidden="true"><use href="#i-upload"/></svg><span data-i18n="saveSync">Auf dem Pico speichern</span><kbd id="saveKbd">Ctrl S</kbd></button>
+          <button type="button" id="togglePreview" class="btn btn-secondary btn-sm"><svg class="icon" aria-hidden="true"><use href="#i-eye"/></svg><span id="togglePreviewLabel">Vorschau</span></button>
+          <button type="button" id="toggleFocus" class="btn btn-secondary btn-sm" data-i18n-title="focusTitle" title="Ablenkungsfrei schreiben"><svg class="icon" aria-hidden="true"><use href="#i-focus"/></svg><span id="toggleFocusLabel">Fokus</span></button>
+          <button type="button" id="undoConvert" class="btn btn-ghost btn-sm" hidden data-i18n-title="undoConvertTitle" data-i18n="undoConvert">↶ Umwandlung rückgängig</button>
+          <span class="spacer"></span>
+          <details class="menu" id="moreMenu">
+            <summary class="btn btn-ghost btn-sm"><span data-i18n="moreBtn">Mehr</span> ▾</summary>
+            <div class="menu-pop">
+              <span class="menu-label" data-i18n="insertTemplate">Vorlage einfügen</span>
+              <button type="button" data-template="index"><svg class="icon" aria-hidden="true"><use href="#i-file"/></svg><span data-i18n="tplIndex">Startseite</span></button>
+              <button type="button" data-template="note"><svg class="icon" aria-hidden="true"><use href="#i-file"/></svg><span data-i18n="tplNote">Notiz</span></button>
+              <button type="button" data-template="log"><svg class="icon" aria-hidden="true"><use href="#i-file"/></svg><span data-i18n="tplLog">Logbuch-Eintrag</span></button>
+              <hr>
+              <button type="button" id="loadFromPico"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span data-i18n="loadFromPico">Version vom Pico laden</span></button>
+              <button type="button" id="downloadMu"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span data-i18n="downloadMu">Als .mu-Datei herunterladen</span></button>
+              <button type="button" id="deleteFromPico" class="danger"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg><span data-i18n="deleteBtn">Seite vom Pico löschen</span></button>
+            </div>
+          </details>
+        </div>
+
+        <div id="editorGrid" class="editor-grid single">
+          <div class="editor-pane">
+            <label id="editorLabel" for="mdInput">Markdown</label>
+            <textarea id="mdInput" spellcheck="true"></textarea>
+          </div>
+          <div class="editor-pane" id="previewPane" hidden>
+            <label for="micronOut"><span data-i18n="previewLabel">Vorschau (Micron)</span> <small class="muted" data-i18n="previewHint">so wird es gespeichert</small></label>
+            <textarea id="micronOut" readonly spellcheck="false"></textarea>
+          </div>
+        </div>
+        <div class="statusbar">
+          <span id="editorStatus" aria-live="polite"></span>
+          <span class="spacer"></span>
+          <span id="charMeta" class="muted"></span>
         </div>
       </div>
     </div>
+
+    <div class="card cheat">
+      <h3 data-i18n="cheatTitle">Kleine Formatierungshilfe</h3>
+      <div class="cheat-md" data-i18n-html="cheatMd"></div>
+      <div class="cheat-gmi" data-i18n-html="cheatGmi"></div>
+      <div class="cheat-mu" data-i18n-html="cheatMu"></div>
+      <p class="help" data-i18n-html="cheatFoot"></p>
+    </div>
+  </section>
+
+  <!-- ================= HELP ================= -->
+  <section id="helpView" class="view">
+    <div class="card help-intro">
+      <h1 data-i18n="helpTitle">Hilfe &amp; Hintergrund</h1>
+      <p class="lead" data-i18n="helpIntro">Alles Wichtige in einfachen Worten.</p>
+    </div>
+    <details class="card faq-item" id="faqWhat" open>
+      <summary data-i18n="faqWhatTitle">Was ist Reticulum – und was macht mein Pico dabei?</summary>
+      <div class="faq-body" data-i18n-html="faqWhatBody"></div>
+    </details>
+    <details class="card faq-item" id="faqSee">
+      <summary data-i18n="faqSeeTitle">Wie sehe ich meine Seite?</summary>
+      <div class="faq-body">
+        <div data-i18n-html="faqSeeBody1"></div>
+        <div class="code-wrap">
+          <pre class="code" id="clientSnippet"></pre>
+          <button type="button" class="btn btn-sm copy-btn" data-copy="clientSnippet"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span data-i18n="copy">Kopieren</span></button>
+        </div>
+        <div data-i18n-html="faqSeeBody2"></div>
+      </div>
+    </details>
+    <details class="card faq-item" id="faqEntry">
+      <summary data-i18n="faqEntryTitle">Was ist ein Einstiegspunkt?</summary>
+      <div class="faq-body" data-i18n-html="faqEntryBody"></div>
+    </details>
+    <details class="card faq-item" id="faqWifi">
+      <summary data-i18n="faqWifiTitle">Warum nur 2,4-GHz-WLAN?</summary>
+      <div class="faq-body" data-i18n-html="faqWifiBody"></div>
+    </details>
+    <details class="card faq-item" id="faqStamp">
+      <summary data-i18n="faqStampTitle">Was ist der Announce-Stamp?</summary>
+      <div class="faq-body" data-i18n-html="faqStampBody"></div>
+    </details>
+    <details class="card faq-item" id="faqPrivacy">
+      <summary data-i18n="faqPrivacyTitle">Sind meine Daten sicher?</summary>
+      <div class="faq-body" data-i18n-html="faqPrivacyBody"></div>
+    </details>
+    <details class="card faq-item" id="faqTrouble">
+      <summary data-i18n="faqTroubleTitle">Der Browser findet meinen Pico nicht</summary>
+      <div class="faq-body">
+        <div data-i18n-html="faqTroubleBody1"></div>
+        <div class="code-wrap">
+          <pre class="code" id="udevSnippet">echo 'SUBSYSTEM=="usb", ATTR{idVendor}=="2e8a", TAG+="uaccess", GROUP="plugdev", MODE="0660"' \
+  | sudo tee /etc/udev/rules.d/60-picotool.rules
+sudo udevadm control --reload-rules &amp;&amp; sudo udevadm trigger</pre>
+          <button type="button" class="btn btn-sm copy-btn" data-copy="udevSnippet"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span data-i18n="copy">Kopieren</span></button>
+        </div>
+        <div data-i18n-html="faqTroubleBody2"></div>
+      </div>
+    </details>
+    <details class="card faq-item" id="faqUpdate">
+      <summary data-i18n="faqUpdateTitle">Wie aktualisiere ich madpico?</summary>
+      <div class="faq-body" data-i18n-html="faqUpdateBody"></div>
+    </details>
+    <details class="card faq-item" id="faqMore">
+      <summary data-i18n="faqMoreTitle">Für Fortgeschrittene</summary>
+      <div class="faq-body" data-i18n-html="faqMoreBody"></div>
+    </details>
   </section>
 </main>
+<footer data-i18n-html="footerText">madpico ist freie Software.</footer>
 
 <script src="uf2.js"></script>
 <script src="md2mu.js"></script>
@@ -288,29 +900,91 @@ import { Picoboot, Target } from './vendor/picoflash/index.js';
 const $ = (id) => document.getElementById(id);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const t = (key, params) => I18N.t(key, params);
+const enc = new TextEncoder();
 let lang = 'de';
 let lastStatus = { key: 'statusReady', params: {}, bad: false };
 let flashLogEntries = [];
-let fwInfo = { key: 'fwLoading', params: {} };
+let fwInfo = { key: 'fwLoading', params: {}, tone: '' };
 let connInfo = null;
+let lastDf = null;
 
-/* ---------------- tabs ---------------- */
-function showView(name) {
+/* ---------------- theme ---------------- */
+function applyTheme(theme) {
+  document.documentElement.setAttribute('data-theme', theme);
+  $('themeIcon').setAttribute('href', theme === 'dark' ? '#i-sun' : '#i-moon');
+}
+$('themeToggle').addEventListener('click', () => {
+  const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+  try { localStorage.setItem('madpico.theme', next); } catch {}
+  applyTheme(next);
+});
+applyTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light');
+
+/* ---------------- views ---------------- */
+const VIEWS = ['setup', 'write', 'help'];
+let activeView = 'setup';
+function showView(name, opts = {}) {
+  if (!VIEWS.includes(name)) name = 'setup';
+  activeView = name;
   for (const v of document.querySelectorAll('.view')) v.classList.toggle('active', v.id === name + 'View');
-  for (const b of document.querySelectorAll('.tab')) b.classList.toggle('active', b.dataset.view === name);
+  for (const b of document.querySelectorAll('.tab')) {
+    const on = b.dataset.view === name;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-selected', on ? 'true' : 'false');
+  }
   history.replaceState(null, '', '#' + name);
+  const target = opts.anchor ? $(opts.anchor) : null;
+  if (target) {
+    if (target.tagName === 'DETAILS') target.open = true;
+    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } else if (opts.top !== false) {
+    window.scrollTo(0, 0);
+  }
 }
 for (const b of document.querySelectorAll('.tab')) b.addEventListener('click', () => showView(b.dataset.view));
-if (location.hash === '#write') showView('write');
+document.addEventListener('click', (e) => {
+  const link = e.target.closest('[data-goto]');
+  if (!link) return;
+  e.preventDefault();
+  showView(link.dataset.goto, { anchor: link.dataset.anchor });
+});
 
-/* ---------------- flash/setup ---------------- */
+/* ---------------- copy buttons ---------------- */
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch {}
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  document.body.append(ta);
+  ta.select();
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch {}
+  ta.remove();
+  return ok;
+}
+document.addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-copy]');
+  if (!btn) return;
+  const src = $(btn.dataset.copy);
+  if (!src || !(await copyText(src.textContent.trim()))) return;
+  const label = btn.querySelector('[data-i18n="copy"]');
+  btn.classList.add('copied');
+  if (label) label.textContent = t('copied');
+  setTimeout(() => {
+    btn.classList.remove('copied');
+    if (label) label.textContent = t('copy');
+  }, 1600);
+});
+
+/* ---------------- setup form ---------------- */
 let image = null;
 let flashing = false;
 
 const LOG_CLASS = {
-  flashReady: 'ready', rebootTriggered: 'ready',
+  flashReady: 'ready', rebootTriggered: 'ok', stampDone: 'ok', stampAlreadyValid: 'ok',
   errorPrefix: 'bad', rebootFailed: 'bad', stampFailed: 'bad',
-  stampDeferred: 'warnline', stampNeedClick: 'warnline', rebootNoReaction: 'warnline', serialBusy: 'warnline',
+  stampDeferred: 'warnline', stampNeedClick: 'warnline', rebootNoReaction: 'warnline', rebootNoPort: 'warnline',
+  serialBusy: 'warnline', setupIncomplete: 'warnline', flashCancelled: 'warnline',
+  warnHttps: 'warnline', warnNoWebUsb: 'warnline', warnNoWebSerial: 'warnline',
 };
 function flog(key, params) {
   flashLogEntries.push({ key: key, params: params, time: new Date() });
@@ -327,19 +1001,25 @@ function flogUpdate(key, params) {
     flog(key, params);
   }
 }
+// The newest message is also shown in plain words below the install button.
 function renderFlashLog() {
-  $('flashLog').innerHTML = '';
+  const box = $('flashLog');
+  box.innerHTML = '';
   for (const e of flashLogEntries) {
     const line = document.createElement('div');
     if (LOG_CLASS[e.key]) line.className = LOG_CLASS[e.key];
     line.textContent = e.time.toLocaleTimeString() + '  ' + t(e.key, e.params);
-    $('flashLog').append(line);
+    box.append(line);
   }
-  $('flashLog').scrollTop = $('flashLog').scrollHeight;
+  box.scrollTop = box.scrollHeight;
+  const last = flashLogEntries[flashLogEntries.length - 1];
+  $('flashStatus').textContent = last ? t(last.key, last.params) : '';
+  $('flashStatus').className = 'status-line' + (last && LOG_CLASS[last.key] ? ' ' + LOG_CLASS[last.key] : '');
 }
-function setFwInfo(key, params) {
-  fwInfo = { key: key, params: params || {} };
+function setFwInfo(key, params, tone) {
+  fwInfo = { key: key, params: params || {}, tone: tone || '' };
   $('fwinfo').textContent = t(key, params);
+  $('fwinfo').className = 'fw-status' + (tone ? ' ' + tone : '');
 }
 function hostOs() {
   const p = ((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '').toLowerCase();
@@ -350,41 +1030,182 @@ function hostOs() {
   return 'other';
 }
 const USB_DENIED_HINT = { linux: 'flashAccessDenied', windows: 'flashAccessDeniedWin' };
+function isUsbAccessError(error) {
+  return /access denied|securityerror|failed to open device|claim interface/i.test(error.message);
+}
 function flogError(error) {
   flog('errorPrefix', { error: error.message });
-  if (/access denied|securityerror|failed to open device|claim interface/i.test(error.message)) {
-    flog(USB_DENIED_HINT[hostOs()] || 'flashAccessDeniedOther');
-  }
+  if (isUsbAccessError(error)) flog(USB_DENIED_HINT[hostOs()] || 'flashAccessDeniedOther');
 }
 function isSerialBusy(error) {
   return /failed to open|already open|access denied|busy/i.test(error.message);
 }
-function fprogress(percent) { $('progress').value = Math.max(0, Math.min(100, percent)); }
+function fprogress(percent) {
+  const p = Math.max(0, Math.min(100, percent));
+  $('progressFill').style.width = p.toFixed(1) + '%';
+  $('progressBar').setAttribute('aria-valuenow', String(Math.round(p)));
+}
 function setFlashBusy(on) {
   flashing = on;
   for (const id of ['flash', 'download']) $(id).disabled = on || !image;
+  $('bootloader').disabled = on;
+  $('setStamp').disabled = on;
 }
 function settings() {
   return {
     ssid: $('ssid').value.trim(),
     password: $('password').value,
     tcpHost: $('tcpHost').value.trim(),
-    tcpPort: $('tcpPort').value,
+    tcpPort: $('tcpPort').value.trim(),
     nodeName: $('nodeName').value.trim() || 'madpico',
   };
 }
+
+// Remember everything except the password for the next visit.
+const SETUP_FIELDS = ['ssid', 'tcpHost', 'tcpPort', 'nodeName'];
+function restoreSetup() {
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem('madpico.setup') || '{}') || {}; } catch {}
+  for (const id of SETUP_FIELDS) {
+    if (typeof saved[id] === 'string' && saved[id] !== '') $(id).value = saved[id];
+  }
+}
+function rememberSetup() {
+  const data = {};
+  for (const id of SETUP_FIELDS) data[id] = $(id).value;
+  try { localStorage.setItem('madpico.setup', JSON.stringify(data)); } catch {}
+}
+
+// Accepts "host:port" or a pasted Reticulum interface config (target_host / remote + target_port).
+function parseEntryPoint(text) {
+  const s = String(text || '').trim();
+  const host = s.match(/^\s*(?:target_host|remote)\s*=\s*([^\s#]+)/im);
+  if (host) {
+    const port = s.match(/^\s*(?:target_port|port)\s*=\s*(\d{1,5})/im);
+    return { host: host[1], port: port ? port[1] : null };
+  }
+  const plain = s.replace(/^[a-z][a-z0-9+.-]*:\/\//i, '').replace(/\/+$/, '');
+  const m = plain.match(/^([^\s:\/\[\]]+):(\d{1,5})$/);
+  return m ? { host: m[1], port: m[2] } : null;
+}
+let hostParsed = null;
+function renderHostParsed() {
+  $('hostParsed').hidden = !hostParsed;
+  $('hostParsed').textContent = hostParsed ? t('entryParsed', hostParsed) : '';
+}
+function applyEntryPoint(ep) {
+  $('tcpHost').value = ep.host;
+  if (ep.port) $('tcpPort').value = ep.port;
+  hostParsed = { host: ep.host, port: $('tcpPort').value };
+  renderHostParsed();
+  clearFieldError('tcpHost');
+  clearFieldError('tcpPort');
+  onSetupInput();
+}
+$('tcpHost').addEventListener('paste', (e) => {
+  const ep = parseEntryPoint((e.clipboardData || window.clipboardData).getData('text'));
+  if (!ep) return;
+  e.preventDefault();
+  applyEntryPoint(ep);
+});
+$('tcpHost').addEventListener('change', () => {
+  const ep = parseEntryPoint($('tcpHost').value);
+  if (ep) applyEntryPoint(ep);
+});
+
+const FIELD_IDS = ['ssid', 'password', 'tcpHost', 'tcpPort', 'nodeName'];
+let setupErrors = [];
+function validateSetup() {
+  const s = settings();
+  const errors = [];
+  const tooLong = (value, max) => enc.encode(value).length > max;
+  if (!s.ssid) errors.push({ field: 'ssid', key: 'errSsidMissing' });
+  else if (tooLong(s.ssid, 31)) errors.push({ field: 'ssid', key: 'errTooLong', params: { max: 31 } });
+  if (tooLong(s.password, 63)) errors.push({ field: 'password', key: 'errTooLong', params: { max: 63 } });
+  if (!s.tcpHost) errors.push({ field: 'tcpHost', key: 'errHostMissing' });
+  else if (/[\s\/=]/.test(s.tcpHost) || tooLong(s.tcpHost, 63)) errors.push({ field: 'tcpHost', key: 'errHostInvalid' });
+  const port = Number(s.tcpPort);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) errors.push({ field: 'tcpPort', key: 'errPort' });
+  if (tooLong(s.nodeName, 31)) errors.push({ field: 'nodeName', key: 'errTooLong', params: { max: 31 } });
+  return errors;
+}
+function renderSetupErrors() {
+  for (const id of FIELD_IDS) {
+    const err = setupErrors.find((e) => e.field === id);
+    $(id + 'Error').hidden = !err;
+    $(id + 'Error').textContent = err ? t(err.key, err.params) : '';
+    $(id).classList.toggle('invalid', !!err);
+    if (err) $(id).setAttribute('aria-invalid', 'true');
+    else $(id).removeAttribute('aria-invalid');
+  }
+}
+function clearFieldError(id) {
+  if (!setupErrors.some((e) => e.field === id)) return;
+  setupErrors = setupErrors.filter((e) => e.field !== id);
+  renderSetupErrors();
+  // All fixed: drop the "please complete the form" hint again.
+  const last = flashLogEntries[flashLogEntries.length - 1];
+  if (!setupErrors.length && last && last.key === 'setupIncomplete') {
+    flashLogEntries.pop();
+    renderFlashLog();
+  }
+}
+function updateSteps() {
+  const s = settings();
+  const port = Number(s.tcpPort);
+  $('step1').classList.toggle('done', !!s.ssid);
+  $('step2').classList.toggle('done', !!s.tcpHost && Number.isInteger(port) && port >= 1 && port <= 65535);
+}
+function updateSnippets() {
+  const host = $('tcpHost').value.trim() || 'reticulum.example.org';
+  const port = $('tcpPort').value.trim() || '4242';
+  $('clientSnippet').textContent = '[[madpico entry point]]\n  type = TCPClientInterface\n  enabled = yes\n' +
+    '  target_host = ' + host + '\n  target_port = ' + port;
+  $('rnsdSnippet').textContent = '[[madpico]]\n  type = TCPServerInterface\n  enabled = yes\n' +
+    '  listen_ip = 0.0.0.0\n  listen_port = ' + port;
+}
+function onSetupInput() {
+  rememberSetup();
+  updateSteps();
+  updateSnippets();
+}
+for (const id of FIELD_IDS) {
+  $(id).addEventListener('input', () => {
+    clearFieldError(id);
+    if (id === 'tcpHost' || id === 'tcpPort') { hostParsed = null; renderHostParsed(); }
+    onSetupInput();
+  });
+}
+// Enter moves on to the next field instead of starting the installation.
+$('config').addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' || e.target.tagName !== 'INPUT') return;
+  e.preventDefault();
+  const inputs = [...$('config').querySelectorAll('input')];
+  const next = inputs[inputs.indexOf(e.target) + 1];
+  if (next) next.focus();
+});
+function updatePasswordToggle() {
+  const shown = $('password').type === 'text';
+  const label = t(shown ? 'hidePassword' : 'showPassword');
+  $('togglePassword').title = label;
+  $('togglePassword').setAttribute('aria-label', label);
+  $('pwIcon').setAttribute('href', shown ? '#i-eye-off' : '#i-eye');
+}
+$('togglePassword').addEventListener('click', () => {
+  $('password').type = $('password').type === 'password' ? 'text' : 'password';
+  updatePasswordToggle();
+});
 
 async function loadFirmware() {
   try {
     const response = await fetch('firmware.uf2', { cache: 'no-store' });
     if (!response.ok) throw new Error('HTTP ' + response.status);
     image = new Uint8Array(await response.arrayBuffer());
-    const blocks = UF2Patch.parse(image);
-    setFwInfo('fwLoaded', { blocks: blocks.length, kb: Math.round(image.length / 1024) });
+    UF2Patch.parse(image);
+    setFwInfo('fwLoaded', { kb: Math.round(image.length / 1024) }, 'ok');
     setFlashBusy(false);
-    flog('fwReady');
   } catch (error) {
-    setFwInfo('fwFailed', { error: error.message });
+    setFwInfo('fwFailed', { error: error.message }, 'bad');
     flog('fwNotLoaded', { error: error.message });
   }
 }
@@ -399,6 +1220,18 @@ function downloadBlob(name, bytes) {
   const a = document.createElement('a');
   a.href = url; a.download = name; a.click();
   setTimeout(() => URL.revokeObjectURL(url), 30000);
+}
+
+// Returns false (and points at the problem) if the form is incomplete.
+function checkSetup() {
+  setupErrors = validateSetup();
+  renderSetupErrors();
+  if (!setupErrors.length) return true;
+  flog('setupIncomplete');
+  const first = $(setupErrors[0].field);
+  first.focus({ preventScroll: true });
+  first.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  return false;
 }
 
 function waitForSerialDisconnect(port, ms) {
@@ -420,7 +1253,7 @@ async function rebootToBootloader() {
   let port;
   try {
     if (pico.connected) {
-      // This page already holds the port (Write/Sync tab). WebSerial cannot
+      // This page already holds the port (Write tab). WebSerial cannot
       // change the baud rate of an open port, so close it and reuse the port.
       port = pico.port;
       await disconnect();
@@ -448,14 +1281,70 @@ async function rebootToBootloader() {
   else flog('rebootNoReaction');
 }
 
+/* ---------------- install progress ---------------- */
+const PHASES = ['connect', 'write', 'verify', 'restart', 'finish'];
+function setPhase(phase) {
+  $('installProgress').hidden = !phase;
+  const idx = PHASES.indexOf(phase);
+  for (const li of $('phaseList').children) {
+    const i = PHASES.indexOf(li.dataset.phase);
+    li.classList.remove('failed');
+    li.classList.toggle('done', phase === 'done' || (idx >= 0 && i < idx));
+    li.classList.toggle('active', i === idx);
+  }
+}
+function markPhaseFailed() {
+  const active = $('phaseList').querySelector('li.active');
+  if (active) { active.classList.remove('active'); active.classList.add('failed'); }
+}
+let lastInstallError = null;
+function resetInstallResult() {
+  lastInstallError = null;
+  $('installError').hidden = true;
+  $('installDone').hidden = true;
+  $('flashStatus').hidden = false;
+  $('step3').classList.remove('done');
+}
+function renderInstallError() {
+  const error = lastInstallError;
+  if (!error) return;
+  let textKey = 'errorGeneric';
+  let hintKey = null;
+  if (isUsbAccessError(error)) {
+    textKey = 'errorAccess';
+    hintKey = USB_DENIED_HINT[hostOs()] || 'flashAccessDeniedOther';
+  } else if (error.code === 'mismatch') {
+    textKey = 'errorMismatch';
+  } else if (/transfer|disconnect|lost|time ?out|stall|networkerror|usberror/i.test(error.name + ' ' + error.message)) {
+    textKey = 'errorLost';
+  }
+  $('installErrorText').textContent = t(textKey);
+  $('installErrorHint').textContent = hintKey ? t(hintKey) : '';
+  $('installErrorHint').hidden = !hintKey;
+  $('installErrorDetails').textContent = t('errorDetails', { error: error.message });
+  $('installError').hidden = false;
+  $('flashStatus').hidden = true;
+}
+function renderInstallDone() {
+  $('doneTitle').textContent = t('doneTitle', { name: settings().nodeName });
+  $('doneAddress').textContent = nodeAddress || '';
+  $('doneAddressRow').hidden = !nodeAddress;
+  $('doneAddressLater').hidden = !!nodeAddress;
+}
+
 async function flashFirmware() {
+  if (flashing || stamping) return;
+  if (!checkSetup()) return;
+  if (!navigator.usb) { flog('warnNoWebUsb'); return; }
   setFlashBusy(true);
+  resetInstallResult();
   fprogress(0);
-  $('gotoWrite').hidden = true;
+  setPhase('connect');
   let picoboot = null;
   try {
     const firmware = patchedImage();
     flog('settingsPatched');
+    flog('chooseDevice');
     picoboot = await Picoboot.requestDevice([new Target('RP2350')]);
     const connection = await picoboot.connect();
     flog('bootloaderConnected', { target: picoboot.getTarget().toString() });
@@ -463,6 +1352,7 @@ async function flashFirmware() {
     await connection.setExclusiveAccess(1);
     await connection.exitXip();
 
+    setPhase('write');
     const sectors = UF2Patch.sectors(firmware);
     const total = sectors.reduce((sum, s) => sum + s.data.length, 0);
     let written = 0;
@@ -472,42 +1362,71 @@ async function flashFirmware() {
       await connection.flashWrite(sector.addr, sector.data);
       written += sector.data.length;
       fprogress(written / total * 75);
+      flogUpdate('flashWriting', { pct: Math.round(written / total * 100) });
     }
     flog('firmwareWritten', { sectors: sectors.length });
 
+    setPhase('verify');
     let checked = 0;
     for (const sector of sectors) {
       const actual = await connection.flashRead(sector.addr, sector.data.length);
       for (let i = 0; i < sector.data.length; ++i) {
-        if (actual[i] !== sector.data[i]) throw new Error(t('flashMismatch', { addr: (sector.addr + i).toString(16) }));
+        if (actual[i] !== sector.data[i]) {
+          const mismatch = new Error(t('flashMismatch', { addr: (sector.addr + i).toString(16) }));
+          mismatch.code = 'mismatch';
+          throw mismatch;
+        }
       }
       checked += sector.data.length;
-      fprogress(75 + checked / total * 25);
+      fprogress(75 + checked / total * 20);
+      flogUpdate('flashVerifying', { pct: Math.round(checked / total * 100) });
     }
 
+    setPhase('restart');
+    flog('flashRestarting');
     await connection.reboot(100);
-    fprogress(100);
+    fprogress(97);
     await picoboot.disconnect();
     picoboot = null;
-    setFlashBusy(false);
     flog('flashDone', { name: settings().nodeName });
+
+    setPhase('finish');
     await ensureStamp({ afterFlash: true });
+    fprogress(100);
+    setPhase('done');
     flog('flashReady');
-    $('gotoWrite').hidden = false;
+    renderInstallDone();
+    $('installDone').hidden = false;
+    $('step3').classList.add('done');
+    $('installDone').scrollIntoView({ behavior: 'smooth', block: 'center' });
   } catch (error) {
-    flogError(error);
+    if (error.name === 'NotFoundError') {
+      setPhase(null);
+      flog('flashCancelled');
+    } else {
+      markPhaseFailed();
+      flogError(error);
+      lastInstallError = error;
+      renderInstallError();
+    }
   } finally {
-    if (picoboot) await picoboot.disconnect();
+    if (picoboot) { try { await picoboot.disconnect(); } catch {} }
     setFlashBusy(false);
   }
 }
 
 /* ---------------- announce stamp (RNS 1.6.2+) ---------------- */
 let stamping = false;
+let nodeAddress = null;
 
 function isFirmwarePort(port) {
   const info = port.getInfo ? port.getInfo() : {};
   return info.usbVendorId === 0x2E8A && info.usbProductId !== 0x000F;
+}
+
+// The node's destination hash (its address in NomadNet) leads the stamp material.
+function addressFromMaterial(material) {
+  return Array.from(material.subarray(0, 16), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
 // Ports granted earlier need no user gesture. After flashing, the Pico needs a
@@ -546,7 +1465,7 @@ async function ensureStamp(opts = {}) {
   if (stamping) return;
   stamping = true;
   const wasConnected = pico.connected;
-  // With an open Write/Sync connection, progress also goes to its status line.
+  // With an open Write connection, progress also goes to its status line.
   const say = (key, params, bad) => {
     flog(key, params);
     if (wasConnected) setStatus(key, params, bad);
@@ -573,6 +1492,7 @@ async function ensureStamp(opts = {}) {
       if (!await waitForNode(opts.afterFlash ? 90000 : 20000)) throw new Error(t('stampNoResponse'));
     }
     const info = await pico.stampinfo();
+    nodeAddress = addressFromMaterial(info.material);
     if (info.state === 'valid') {
       if (!opts.auto) say('stampAlreadyValid', { bits: info.bits });
       return;
@@ -590,7 +1510,7 @@ async function ensureStamp(opts = {}) {
     say('stampDone', { bits: bits, m: (res.tries / 1e6).toFixed(1), s: res.seconds.toFixed(0) });
   } catch (e) {
     if (e.name === 'NotFoundError') return; // port chooser cancelled
-    // Right after flashing this is not fatal: connecting in Write/Sync retries it.
+    // Right after flashing this is not fatal: connecting in the Write tab retries it.
     say(opts.afterFlash ? 'stampDeferred' : 'stampFailed', { error: e.message }, true);
     if (!wasConnected && isSerialBusy(e)) flog('serialBusy');
   } finally {
@@ -610,14 +1530,24 @@ if (!navigator.serial) flog('warnNoWebSerial');
 
 $('config').addEventListener('submit', (e) => { e.preventDefault(); flashFirmware(); });
 $('download').addEventListener('click', () => {
+  if (!checkSetup()) return;
   try { downloadBlob('madpico-configured.uf2', patchedImage()); flog('uf2Downloaded'); }
   catch (error) { flogError(error); }
 });
 $('bootloader').addEventListener('click', rebootToBootloader);
-$('setStamp').addEventListener('click', () => ensureStamp());
+$('setStamp').addEventListener('click', async () => {
+  $('flashStatus').hidden = false;
+  $('flashStatus').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  await ensureStamp();
+});
 $('gotoWrite').addEventListener('click', () => {
   history.replaceState(null, '', '#write');
   location.reload();
+});
+window.addEventListener('beforeunload', (e) => {
+  if (!flashing) return;
+  e.preventDefault();
+  e.returnValue = '';
 });
 loadFirmware();
 
@@ -851,20 +1781,40 @@ const pico = new PicoSerial();
 let remoteFiles = [];
 let selectedRemote = null;
 let busy = false;
+let dirty = false;        // typed since the last load/save
+let welcomeText = null;   // untouched welcome template in the editor (follows language changes)
 
+const OK_STATUS = new Set(['statusSynced', 'stampDone', 'statusDeleted', 'stampAlreadyValid']);
 function setStatus(key, params, bad) {
   lastStatus = { key: key, params: params || {}, bad: !!bad };
   $('editorStatus').textContent = t(key, params);
-  $('editorStatus').className = bad ? 'bad' : '';
+  $('editorStatus').className = bad ? 'bad' : (OK_STATUS.has(key) ? 'ok' : '');
+}
+function displayName(path) { return String(path || '').replace(/\.mu$/, ''); }
+function formatSize(n) {
+  if (n < 1024) return n + ' B';
+  return (n / 1024).toFixed(1).replace('.', lang === 'de' ? ',' : '.') + ' KB';
 }
 function setConn(connected, info) {
   if (info !== undefined) connInfo = info;
-  $('connPill').textContent = connInfo ? t('connectedInfo', { info: connInfo }) : t('notConnected');
-  $('connPill').className = 'pill ' + (connected ? 'on' : '');
-  $('connectBtn').disabled = connected;
-  $('disconnectBtn').disabled = !connected;
-  $('refreshPages').disabled = !connected;
-  $('saveSync').disabled = !connected || busy;
+  $('connDot').classList.toggle('on', connected);
+  $('connTitle').textContent = connected ? t('connTitleOn', { info: connInfo || 'madpico' }) : t('connTitleOff');
+  $('connText').textContent = connected ? t('connTextOn') : t('connTextOff');
+  $('connDetails').hidden = !connected;
+  $('addressChip').hidden = !nodeAddress;
+  $('connAddress').textContent = nodeAddress || '';
+  const df = connected && lastDf && lastDf.total ? lastDf : null;
+  $('storageChip').hidden = !df;
+  if (df) {
+    $('storageFill').style.width = Math.min(100, df.used / df.total * 100).toFixed(1) + '%';
+    $('storageText').textContent = t('storageText', { used: Math.round(df.used / 1024), total: Math.round(df.total / 1024) });
+  }
+  $('connectBtn').hidden = connected;
+  $('connectBtn').disabled = !navigator.serial;
+  $('disconnectBtn').hidden = !connected;
+  $('offlineNote').hidden = connected;
+  $('refreshPages').disabled = !connected || busy;
+  $('saveSync').disabled = busy;
   $('loadFromPico').disabled = !connected || busy;
   $('deleteFromPico').disabled = !connected || busy;
 }
@@ -884,6 +1834,8 @@ function normName(input) {
 
 const MODES = ['md', 'mu', 'gmi'];
 const MODE_LABEL = { md: 'Markdown', mu: 'Micron', gmi: 'Gemtext' };
+const MODE_HELP = { md: 'modeHelpMd', mu: 'modeHelpMu', gmi: 'modeHelpGmi' };
+const PLACEHOLDER = { md: 'placeholderMd', mu: 'placeholderMu', gmi: 'placeholderGmi' };
 let mode = 'md'; // 'md' = Markdown, 'gmi' = Gemtext, 'mu' = Micron (1:1)
 let undoConvert = null; // snapshot of the last mode switch with text conversion
 
@@ -901,7 +1853,7 @@ function loadDraft(name) {
   return { mode: 'md', text: raw }; // older plain-text drafts
 }
 function saveDraft(name, text) {
-  localStorage.setItem(draftKey(name), JSON.stringify({ mode: mode, text: text }));
+  try { localStorage.setItem(draftKey(name), JSON.stringify({ mode: mode, text: text })); } catch {}
 }
 
 function currentText() { return $('mdInput').value; }
@@ -927,6 +1879,7 @@ function setMode(next, opts = {}) {
       undoConvert = { mode: prev, text: text };
       $('mdInput').value = out;
       converted = true;
+      welcomeText = null;
     }
   }
 
@@ -935,8 +1888,10 @@ function setMode(next, opts = {}) {
   $('modeMd').classList.toggle('active', mode === 'md');
   $('modeMu').classList.toggle('active', mode === 'mu');
   $('modeGmi').classList.toggle('active', mode === 'gmi');
-  $('undoConvert').style.display = undoConvert ? '' : 'none';
-  localStorage.setItem('madpico.mode', mode);
+  $('undoConvert').hidden = !undoConvert;
+  // Prose gets a spell checker, raw Micron markup does not.
+  $('mdInput').spellcheck = mode !== 'mu';
+  try { localStorage.setItem('madpico.mode', mode); } catch {}
   updatePreview();
   if (announce) {
     if (converted) {
@@ -951,37 +1906,48 @@ function updatePreview() {
   const text = currentText();
   const out = currentMicron();
   $('micronOut').value = out;
-  $('editorLabel').childNodes[0].textContent = MODE_LABEL[mode] + ' ';
-  $('mdMeta').textContent = t('chars', { n: text.length });
+  $('editorLabel').textContent = MODE_LABEL[mode];
+  $('modeHelp').textContent = t(MODE_HELP[mode]);
   $('charMeta').textContent = t('charMeta', {
-    modeMeta: mode === 'mu' ? t('originMu') : MODE_LABEL[mode] + ' → Micron',
     input: t('chars', { n: text.length }),
-    bytes: new TextEncoder().encode(out).length
+    bytes: enc.encode(out).length
   });
-  $('mdInput').placeholder = t({ md: 'placeholderMd', mu: 'placeholderMu', gmi: 'placeholderGmi' }[mode]);
+  $('mdInput').placeholder = t(PLACEHOLDER[mode]);
 }
 
 function renderFileList() {
   const ul = $('pageList');
   ul.innerHTML = '';
-  if (!pico.connected) {
-    ul.innerHTML = '<li class="empty">' + t('notConnectedYet') + '</li>';
-    return;
-  }
-  if (!remoteFiles.length) {
-    ul.innerHTML = '<li class="empty">' + t('noPagesFound') + '</li>';
-    return;
-  }
+  const note = (key) => {
+    const li = document.createElement('li');
+    li.className = 'empty';
+    li.textContent = t(key);
+    ul.append(li);
+  };
+  if (!pico.connected) return note('notConnectedYet');
+  if (!remoteFiles.length) return note('noPagesFound');
+  const current = normName($('pageName').value);
   for (const f of remoteFiles) {
     const li = document.createElement('li');
-    li.className = selectedRemote === f.path ? 'active' : '';
+    if (f.path === current) li.className = 'active';
+    const btn = document.createElement('button');
+    btn.type = 'button';
     const name = document.createElement('span');
-    name.textContent = f.path;
+    name.className = 'pname';
+    name.textContent = displayName(f.path);
+    btn.append(name);
+    if (f.path === 'index.mu') {
+      const badge = document.createElement('span');
+      badge.className = 'badge';
+      badge.textContent = t('startPage');
+      btn.append(badge);
+    }
     const meta = document.createElement('span');
     meta.className = 'meta';
-    meta.textContent = f.size + ' B';
-    li.append(name, meta);
-    li.addEventListener('click', () => selectRemote(f.path));
+    meta.textContent = formatSize(f.size);
+    btn.append(meta);
+    btn.addEventListener('click', () => selectRemote(f.path));
+    li.append(btn);
     ul.append(li);
   }
 }
@@ -991,11 +1957,11 @@ async function refreshPages() {
   setStatus('statusRefreshing');
   try {
     remoteFiles = await pico.ls();
-    remoteFiles.sort((a, b) => a.path.localeCompare(b.path));
+    remoteFiles.sort((a, b) => (a.path === 'index.mu' ? -1 : b.path === 'index.mu' ? 1 : a.path.localeCompare(b.path)));
+    lastDf = await pico.df().catch(() => null);
     renderFileList();
-    const df = await pico.df().catch(() => null);
-    if (df) setStatus('statusConnectedCount', { n: remoteFiles.length, used: df.used, total: df.total });
-    else setStatus('statusConnectedSimple', { n: remoteFiles.length });
+    setConn(true);
+    setStatus('statusConnectedSimple', { n: remoteFiles.length });
   } catch (e) {
     setStatus('statusLoadFailed', { error: e.message }, true);
   }
@@ -1003,6 +1969,8 @@ async function refreshPages() {
 
 async function connect() {
   if (stamping) { setStatus('stampBusy'); return; }
+  if (!navigator.serial) { setStatus('webSerialUnsupported', {}, true); return; }
+  $('connectBtn').disabled = true;
   try {
     setStatus('statusConnecting');
     await pico.connect();
@@ -1020,7 +1988,7 @@ async function connect() {
     await refreshPages();
     await ensureStamp({ auto: true });
   } catch (e) {
-    if (e.name === 'NotFoundError') { setStatus('statusReady'); return; } // chooser cancelled
+    if (e.name === 'NotFoundError') { setStatus('statusPickCancelled'); return; } // chooser cancelled
     setConn(false);
     let hint = '';
     if (isSerialBusy(e)) {
@@ -1028,6 +1996,8 @@ async function connect() {
     }
     setStatus('statusConnectFailed', { error: e.message, hint: hint }, true);
     try { await pico.disconnect(); } catch {}
+  } finally {
+    setConn(pico.connected);
   }
 }
 
@@ -1042,75 +2012,112 @@ async function disconnect() {
   try { await pico.disconnect(); } catch {}
   remoteFiles = [];
   selectedRemote = null;
+  nodeAddress = null;
+  lastDf = null;
   renderFileList();
   setConn(false);
   setStatus('statusDisconnected');
 }
 
 async function selectRemote(path) {
+  if (busy || !confirmLeave()) return;
+  flushDraft();
   selectedRemote = path;
-  $('pageName').value = path;
-  renderFileList();
+  $('pageName').value = displayName(path);
   const draft = loadDraft(path);
   if (draft) {
     setMode(draft.mode, { convert: false, announce: false });
     $('mdInput').value = draft.text;
+    dirty = false;
+    welcomeText = null;
     updatePreview();
-    setStatus('statusDraftLoaded', { path: path, mode: MODE_LABEL[draft.mode] });
+    renderFileList();
+    setStatus('statusDraftLoaded', { path: displayName(path), mode: MODE_LABEL[draft.mode] });
   } else {
-    setStatus('statusSelected', { path: path });
+    renderFileList();
+    await loadFromPico();
   }
 }
 
+// Text without a page name is not kept as a draft, so ask before replacing it.
+function confirmLeave() {
+  if (dirty && !normName($('pageName').value) && currentText().trim()) return confirm(t('confirmDiscard'));
+  return true;
+}
+function nudgeConnect() {
+  const card = $('connCard');
+  card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  card.classList.remove('nudge');
+  void card.offsetWidth;
+  card.classList.add('nudge');
+}
+
 async function loadFromPico() {
-  if (!pico.connected) return;
+  if (!pico.connected) { setStatus('statusNeedConnect', {}, true); nudgeConnect(); return; }
   const name = normName($('pageName').value);
-  if (!name) { setStatus('statusNeedName', {}, true); return; }
+  if (!name) { setStatus('statusNeedName', {}, true); $('pageName').focus(); return; }
+  busy = true;
+  setConn(true);
   try {
-    setStatus('statusLoadingPage', { name: name });
+    setStatus('statusLoadingPage', { name: displayName(name) });
     const data = await pico.get(name);
     const text = new TextDecoder().decode(data);
     $('mdInput').value = text;
     selectedRemote = name;
-    $('pageName').value = name;
+    $('pageName').value = displayName(name);
     // Loaded content is Micron source from the node: switch to 1:1 mode so nothing is escaped.
     setMode('mu', { convert: false, announce: false });
     saveDraft(name, text);
+    dirty = false;
+    welcomeText = null;
     updatePreview();
     renderFileList();
-    setStatus('statusLoadedFromPico', { name: name, bytes: data.length });
+    setStatus('statusLoadedFromPico', { name: displayName(name), bytes: data.length });
   } catch (e) {
     setStatus('statusLoadPageFailed', { error: e.message }, true);
+  } finally {
+    busy = false;
+    setConn(pico.connected);
   }
 }
 
 async function saveAndSync() {
-  if (!pico.connected) return;
+  if (busy) return;
   const name = normName($('pageName').value);
-  if (!name) { setStatus('statusNeedName', {}, true); return; }
+  if (!pico.connected) {
+    flushDraft();
+    setStatus('statusNeedConnect', {}, true);
+    nudgeConnect();
+    return;
+  }
+  if (!name) { setStatus('statusNeedName', {}, true); $('pageName').focus(); return; }
   // basic client-side validation mirroring device rules
   if (!/^[A-Za-z0-9._\/-]+$/.test(name) || name.includes('..') || name.startsWith('.') || name.includes('/.')) {
     setStatus('statusInvalidName', {}, true);
+    $('pageName').focus();
     return;
   }
   const text = currentText();
   const mu = currentMicron();
-  const bytes = new TextEncoder().encode(mu);
+  const bytes = enc.encode(mu);
   if (bytes.length > 16 * 1024) {
     setStatus('statusTooBig', { bytes: bytes.length }, true);
     return;
   }
   try {
-    busy = true; setConn(true);
+    busy = true;
+    setConn(true);
     setStatus(mode === 'mu' ? 'statusUploadingMu' : 'statusUploading',
-      mode === 'mu' ? { name: name } : { mode: MODE_LABEL[mode], name: name });
+      mode === 'mu' ? { name: displayName(name) } : { mode: MODE_LABEL[mode], name: displayName(name) });
     saveDraft(name, text);
     await pico.put(name, bytes);
     selectedRemote = name;
-    $('pageName').value = name;
+    dirty = false;
+    welcomeText = null;
+    $('pageName').value = displayName(name);
     updatePreview();
     await refreshPages();
-    setStatus('statusSynced', { name: name, bytes: bytes.length,
+    setStatus('statusSynced', { name: displayName(name), bytes: bytes.length,
       origin: mode === 'mu' ? t('originMu') : t('originConverted', { mode: MODE_LABEL[mode] }) });
   } catch (e) {
     setStatus('statusSyncFailed', { error: e.message }, true);
@@ -1121,30 +2128,35 @@ async function saveAndSync() {
 }
 
 async function deleteFromPico() {
-  if (!pico.connected) return;
+  if (!pico.connected || busy) return;
   const name = normName($('pageName').value);
   if (!name) { setStatus('statusNeedName', {}, true); return; }
-  if (!confirm(t('confirmDelete', { name: name }))) return;
+  if (!confirm(t('confirmDelete', { name: displayName(name) }))) return;
   try {
-    setStatus('statusDeleting', { name: name });
+    setStatus('statusDeleting', { name: displayName(name) });
     await pico.rm(name);
     if (selectedRemote === name) selectedRemote = null;
     await refreshPages();
-    setStatus('statusDeleted', { name: name });
+    setStatus('statusDeleted', { name: displayName(name) });
   } catch (e) {
     setStatus('statusDeleteFailed', { error: e.message }, true);
   }
 }
 
 function newPage() {
+  if (!confirmLeave()) return;
+  flushDraft();
   selectedRemote = null;
   undoConvert = null;
-  $('undoConvert').style.display = 'none';
+  $('undoConvert').hidden = true;
   $('pageName').value = '';
   $('mdInput').value = '';
+  dirty = false;
+  welcomeText = null;
   updatePreview();
   renderFileList();
   setStatus('statusNewPage');
+  $('pageName').focus();
 }
 
 $('connectBtn').addEventListener('click', connect);
@@ -1156,30 +2168,37 @@ $('deleteFromPico').addEventListener('click', deleteFromPico);
 $('newPage').addEventListener('click', newPage);
 $('downloadMu').addEventListener('click', () => {
   const name = normName($('pageName').value) || 'page.mu';
-  downloadBlob(name, new TextEncoder().encode(currentMicron()));
+  downloadBlob(name.replace(/\//g, '_'), enc.encode(currentMicron()));
   setStatus('statusDownloaded', { name: name });
 });
 
-/* ---------------- preview / focus / templates ---------------- */
+/* ---------------- preview / focus / menu / templates ---------------- */
+function updateToggleLabels() {
+  $('togglePreviewLabel').textContent = t($('previewPane').hidden ? 'togglePreviewOn' : 'togglePreviewOff');
+  $('toggleFocusLabel').textContent = t(document.body.classList.contains('focus') ? 'toggleFocusOff' : 'toggleFocusOn');
+}
 $('togglePreview').addEventListener('click', () => {
-  const pane = $('previewPane');
-  const grid = $('editorGrid');
-  const show = pane.style.display === 'none';
-  pane.style.display = show ? '' : 'none';
-  grid.classList.toggle('single', !show);
-  $('togglePreview').textContent = t(show ? 'togglePreviewOff' : 'togglePreviewOn');
+  const show = $('previewPane').hidden;
+  $('previewPane').hidden = !show;
+  $('editorGrid').classList.toggle('single', !show);
+  updateToggleLabels();
   updatePreview();
 });
 
 function setFocus(on) {
   document.body.classList.toggle('focus', on);
-  $('toggleFocus').textContent = t(on ? 'toggleFocusOff' : 'toggleFocusOn');
-  localStorage.setItem('madpico.focus', on ? '1' : '0');
+  updateToggleLabels();
+  if (on) $('mdInput').focus();
 }
 $('toggleFocus').addEventListener('click', () => setFocus(!document.body.classList.contains('focus')));
 
+const moreMenu = $('moreMenu');
+moreMenu.addEventListener('click', (e) => { if (e.target.closest('.menu-pop button')) moreMenu.open = false; });
+document.addEventListener('click', (e) => { if (moreMenu.open && !moreMenu.contains(e.target)) moreMenu.open = false; });
+
 function templates() {
-  return { blank: '', note: t('tplNoteText'), log: t('tplLogText'), index: t('tplIndexText') };
+  const date = new Date().toISOString().slice(0, 10);
+  return { index: t('tplIndexText'), note: t('tplNoteText'), log: t('tplLogText', { date: date }) };
 }
 
 $('modeMd').addEventListener('click', () => setMode('md'));
@@ -1192,49 +2211,75 @@ $('undoConvert').addEventListener('click', () => {
   setMode(snap.mode, { convert: false, announce: false });
   $('mdInput').value = snap.text;
   updatePreview();
+  scheduleDraftSave();
   setStatus('statusUndoDone', { mode: MODE_LABEL[snap.mode] });
 });
-$('applyTemplate').addEventListener('click', () => {
-  if (mode !== 'md') { setMode('md'); }
-  const tpl = templates()[$('templateSelect').value] || '';
-  if (!tpl) return;
-  const cur = $('mdInput').value;
-  if (cur.trim() && !confirm(t('confirmTemplate'))) return;
-  $('mdInput').value = cur ? (cur.replace(/\s*$/, '\n\n') + tpl) : tpl;
-  updatePreview();
-  $('mdInput').focus();
-});
+for (const b of document.querySelectorAll('[data-template]')) {
+  b.addEventListener('click', () => {
+    if (mode !== 'md') setMode('md');
+    const tpl = templates()[b.dataset.template];
+    const cur = currentText();
+    const replace = !cur.trim() || cur === welcomeText;
+    if (!replace && !confirm(t('confirmTemplate'))) return;
+    $('mdInput').value = replace ? tpl : cur.replace(/\s*$/, '\n\n') + tpl;
+    dirty = true;
+    welcomeText = null;
+    updatePreview();
+    scheduleDraftSave();
+    $('mdInput').focus();
+  });
+}
 
 /* autosave local draft */
 let saveTimer = null;
-$('mdInput').addEventListener('input', () => {
-  if (undoConvert) { undoConvert = null; $('undoConvert').style.display = 'none'; }
-  updatePreview();
+function saveLastState() {
+  try {
+    localStorage.setItem('madpico.last', JSON.stringify({ name: $('pageName').value, text: currentText(), mode: mode }));
+  } catch {}
+}
+function scheduleDraftSave() {
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    const name = normName($('pageName').value);
-    if (name) saveDraft(name, $('mdInput').value);
-    localStorage.setItem('madpico.last', JSON.stringify({
-      name: $('pageName').value, text: $('mdInput').value, mode: mode
-    }));
-  }, 250);
+  saveTimer = setTimeout(flushDraft, 250);
+}
+function flushDraft() {
+  clearTimeout(saveTimer);
+  const name = normName($('pageName').value);
+  if (name && dirty) saveDraft(name, currentText());
+  if (welcomeText === null) saveLastState();
+}
+$('mdInput').addEventListener('input', () => {
+  dirty = true;
+  welcomeText = null;
+  if (undoConvert) { undoConvert = null; $('undoConvert').hidden = true; }
+  updatePreview();
+  scheduleDraftSave();
 });
 $('pageName').addEventListener('input', () => {
-  const raw = localStorage.getItem('madpico.last');
-  let state = {};
-  try { state = raw ? JSON.parse(raw) : {}; } catch {}
-  state.name = $('pageName').value;
-  localStorage.setItem('madpico.last', JSON.stringify(state));
+  if (welcomeText === null) saveLastState();
+  renderFileList();
 });
 
-// keyboard shortcut: Ctrl/Cmd+S => save & sync
 document.addEventListener('keydown', (e) => {
+  // Ctrl/Cmd+S saves to the Pico, Esc leaves focus mode
   if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S')) {
     e.preventDefault();
-    if (!pico.connected) { setStatus('statusNotConnectedShortcut', {}, true); showView('write'); return; }
-    saveAndSync();
+    if (activeView === 'write') saveAndSync();
+  } else if (e.key === 'Escape' && document.body.classList.contains('focus')) {
+    setFocus(false);
   }
 });
+
+/* ---------------- browser support ---------------- */
+const SUPPORT_HINT = { insecure: 'browserInsecure', noUsb: 'browserUnsupported', noSerial: 'writeUnsupported' };
+function checkBrowser() {
+  const insecure = !window.isSecureContext;
+  const setupKey = insecure ? SUPPORT_HINT.insecure : (!navigator.usb || !navigator.serial) ? SUPPORT_HINT.noUsb : null;
+  const writeKey = insecure ? SUPPORT_HINT.insecure : !navigator.serial ? SUPPORT_HINT.noSerial : null;
+  $('browserWarning').hidden = !setupKey;
+  $('writeWarning').hidden = !writeKey;
+  if (setupKey) $('browserWarningText').dataset.i18nHtml = setupKey;
+  if (writeKey) $('writeWarningText').dataset.i18nHtml = writeKey;
+}
 
 /* ---------------- language ---------------- */
 function applyLanguage(next) {
@@ -1244,9 +2289,20 @@ function applyLanguage(next) {
   I18N.translateDOM(document);
   $('langDe').classList.toggle('active', lang === 'de');
   $('langEn').classList.toggle('active', lang === 'en');
-  localStorage.setItem('madpico.lang', lang);
-  setFwInfo(fwInfo.key, fwInfo.params);
+  try { localStorage.setItem('madpico.lang', lang); } catch {}
+  $('saveKbd').textContent = /mac/i.test(navigator.platform || '') ? '⌘ S' : 'Ctrl S';
+  setFwInfo(fwInfo.key, fwInfo.params, fwInfo.tone);
   renderFlashLog();
+  if (lastInstallError) renderInstallError();
+  renderSetupErrors();
+  renderHostParsed();
+  renderInstallDone();
+  updatePasswordToggle();
+  updateToggleLabels();
+  if (welcomeText !== null && currentText() === welcomeText) {
+    welcomeText = t('tplWelcomeText');
+    $('mdInput').value = welcomeText;
+  }
   setConn(pico.connected);
   setStatus(lastStatus.key, lastStatus.params, lastStatus.bad);
   setMode(mode, { convert: false, announce: false });
@@ -1255,21 +2311,40 @@ function applyLanguage(next) {
 $('langDe').addEventListener('click', () => applyLanguage('de'));
 $('langEn').addEventListener('click', () => applyLanguage('en'));
 
-/* restore state */
+/* ---------------- start ---------------- */
 (function init() {
-  let state = {};
-  try { state = JSON.parse(localStorage.getItem('madpico.last') || '{}'); } catch {}
-  if (state.name) $('pageName').value = state.name;
-  $('mdInput').value = state.text != null ? state.text : t('tplNoteText');
-  const savedMode = localStorage.getItem('madpico.mode');
-  setMode(normMode(savedMode || state.mode), { convert: false, announce: false });
-  if (localStorage.getItem('madpico.focus') === '1') setFocus(true);
-  setConn(false);
-  renderFileList();
+  restoreSetup();
+  updateSteps();
+  updateSnippets();
+  checkBrowser();
+
   const urlLang = new URLSearchParams(location.search).get('lang');
-  const savedLang = localStorage.getItem('madpico.lang');
-  applyLanguage(urlLang === 'en' || urlLang === 'de' ? urlLang : (savedLang === 'en' ? 'en' : 'de'));
-  // show preview by default on wide screens? keep hidden for focus; user can toggle
+  let savedLang = null;
+  try { savedLang = localStorage.getItem('madpico.lang'); } catch {}
+  const browserLang = /^de\b/i.test(navigator.language || '') ? 'de' : 'en';
+  const startLang = urlLang === 'en' || urlLang === 'de' ? urlLang
+    : (savedLang === 'en' || savedLang === 'de' ? savedLang : browserLang);
+  I18N.setLang(startLang);
+
+  let state = null;
+  try { state = JSON.parse(localStorage.getItem('madpico.last') || 'null'); } catch {}
+  if (state && typeof state.text === 'string') {
+    $('pageName').value = state.name || '';
+    $('mdInput').value = state.text;
+    let savedMode = null;
+    try { savedMode = localStorage.getItem('madpico.mode'); } catch {}
+    setMode(normMode(savedMode || state.mode), { convert: false, announce: false });
+  } else {
+    // First visit: start with a small, publishable start page.
+    $('pageName').value = 'index';
+    welcomeText = t('tplWelcomeText');
+    $('mdInput').value = welcomeText;
+    setMode('md', { convert: false, announce: false });
+    lastStatus = { key: 'statusWelcome', params: {}, bad: false };
+  }
+  setConn(false);
+  applyLanguage(startLang);
+  showView(location.hash.slice(1) || 'setup', { top: false });
 })();
 </script>
 </body>

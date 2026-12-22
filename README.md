@@ -87,16 +87,23 @@ On first boot the node creates its identity and two default pages
 
 ## Web app: setup & editor
 
-`web/` is a static single-page app with two tabs:
+`web/` is a static single-page app written for people who may meet Reticulum
+and self-hosting for the first time: plain language (German or English), a
+light theme with an automatic or manual dark mode, and three tabs:
 
-1. **Setup / Flashen** — flashes a ready-configured firmware from a WebUSB
-   browser. WiFi credentials, TCP target and node name are patched into a
-   reserved 256-byte flash page of the UF2 before writing, so there is no
-   second configuration step.
-2. **Schreiben / Sync** — a page editor that talks to the running node over
+1. **Set up** — a three-step guide (WiFi, entry point into the network,
+   install) that flashes a ready-configured firmware from a WebUSB browser.
+   WiFi credentials, TCP target and node name are patched into a reserved
+   256-byte flash page of the UF2 before writing, so there is no second
+   configuration step.
+2. **Write pages** — a page editor that talks to the running node over
    WebSerial using the same `!put`/`!get`/`!ls`/`!rm` protocol as
    `tools/madpico.py`. Saving uploads the `.mu` file to LittleFS immediately,
-   no reboot needed.
+   no reboot needed. It shows the node's address (the destination hash at the
+   start of the `!stampinfo` material) and its free storage.
+3. **Help** — what Reticulum and NomadNet are, how to view your page (with a
+   ready-to-paste client config for the chosen entry point), entry points,
+   the announce stamp, privacy and per-OS troubleshooting.
 
 **Published at <https://nebocamin.github.io/madpico/>** by
 `.github/workflows/pages.yml` on every push to `main` (enable *Settings → Pages
@@ -117,20 +124,28 @@ patched page behave as before.
 
 ### Flashing
 
-1. Enter SSID, password, TCP target (host/port) and node name. Leave the TCP
-   host empty to disable the TCP interface. Only 2.4 GHz WiFi is supported.
-2. Put the Pico 2 W into BOOTSEL mode (hold BOOTSEL while plugging in), or
-   click "Reboot via USB (bootloader)" while madpico (or any arduino-pico
+1. Enter the WiFi name and password (2.4 GHz only).
+2. Choose an entry point: the page links to
+   [directory.rns.recipes](https://directory.rns.recipes/) and
+   [rmap.world](https://rmap.world/) instead of hard-coding a public node (as
+   the Reticulum manual recommends) and suggests picking one nearby. Pasting
+   `host:port` or a copied interface config (`target_host`/`remote` +
+   `target_port`) fills in address and port. A snippet for connecting to your
+   own rnsd is included. Then pick a node name.
+3. Put the Pico 2 W into BOOTSEL mode (hold BOOTSEL while plugging in), or
+   click "restart it into install mode" while madpico (or any arduino-pico
    firmware with USB serial) is running. That does the usual 1200-baud touch
-   over WebSerial; an open Write / Sync connection is closed first.
-3. Click "Flash firmware", select the `RP2350 Boot` device and wait for the
-   erase/write/verify/reboot steps. Once the node boots, the page automatically
-   computes the announce stamp over USB serial and stores it — if the browser
-   has no serial permission yet, this happens when you connect in Write / Sync,
-   or click "Set announce stamp". The log ends with "Flashing complete – the
-   Pico is ready to use" and a button to continue to Write / Sync. The page also
-   offers a configured UF2 download for browsers without WebUSB.
+   over WebSerial; an open Write pages connection is closed first.
+4. Click "Install madpico", select the `RP2350 Boot` device and follow the
+   progress (connect → install → verify → restart → finish). Once the node
+   boots, the page computes the announce stamp over USB serial and stores it —
+   if the browser has no serial permission yet, this happens when you connect
+   under Write pages, or via "Check announce stamp" (under "Other ways &
+   extras", which also has the configured UF2 download). It ends with a success
+   panel showing the node's address and a button to write the first page.
 
+The form is checked before installing (missing or too long values are marked
+inline), and everything except the password is remembered in `localStorage`.
 Flashing only overwrites the firmware sectors: the node identity and pages in
 LittleFS are kept. WebUSB and WebSerial require HTTPS or localhost.
 
@@ -159,15 +174,17 @@ write to the RP2350 bootloader device (`2e8a:000f`). Install the usual picotool
 udev rule once:
 
 ```sh
-echo 'SUBSYSTEM=="usb", ATTR{idVendor}=="2e8a", GROUP="plugdev", MODE="0660"' \
+echo 'SUBSYSTEM=="usb", ATTR{idVendor}=="2e8a", TAG+="uaccess", GROUP="plugdev", MODE="0660"' \
   | sudo tee /etc/udev/rules.d/60-picotool.rules
 sudo udevadm control --reload-rules && sudo udevadm trigger
 ```
 
-Then unplug and reconnect the Pico (and reload the browser tab). Make sure no
-other tool (`picotool`, a serial terminal) holds the device open. Without sudo,
-use **Download configured UF2** and copy `madpico-configured.uf2` onto the
-`RP2350` USB drive that appears in BOOTSEL mode — no WebUSB needed.
+`TAG+="uaccess"` grants the logged-in user access on distributions without a
+`plugdev` group (Fedora, Arch). Then unplug and reconnect the Pico (and reload
+the browser tab). Make sure no other tool (`picotool`, a serial terminal) holds
+the device open. Without sudo, use **Download install file** and copy
+`madpico-configured.uf2` onto the `RP2350` USB drive that appears in BOOTSEL
+mode — no WebUSB needed.
 
 > The credentials are stored unencrypted in the firmware flash. Anyone with
 > physical USB access can read them back with `picotool` or a WebUSB reader.
@@ -175,11 +192,14 @@ use **Download configured UF2** and copy `madpico-configured.uf2` onto the
 
 ### Writing pages: Markdown, Gemtext and Micron
 
-The editor has a **Markdown | Micron | Gemtext** switch. Clicking a mode
-**converts the current editor text into that format** (`web/textconv.js`, e.g.
-`>Heading` ↔ `# Heading`, `` `[Label`:/page/x.mu] `` ↔ `[Label](x.md)` ↔
-`=> x.gmi Label`, ` • item` ↔ `- item` ↔ `* item`), so you can keep typing in
-whichever syntax you prefer. „↶ Umwandlung zurück“ undoes the last switch.
+The editor has a **Markdown | Gemtext | Micron** switch (Markdown is the
+default and recommended for beginners; a cheat sheet below the editor follows
+the selected format). Clicking a mode **converts the current editor text into
+that format** (`web/textconv.js`, e.g. `>Heading` ↔ `# Heading`,
+`` `[Label`:/page/x.mu] `` ↔ `[Label](x.md)` ↔ `=> x.gmi Label`, ` • item` ↔
+`- item` ↔ `* item`), so you can keep typing in whichever syntax you prefer.
+"↶ Undo conversion" reverts the last switch. A first visit starts with a small,
+publishable start page (`index`).
 
 On save, every mode uploads Micron (`.mu`) to the Pico:
 
@@ -191,13 +211,16 @@ On save, every mode uploads Micron (`.mu`) to the Pico:
 - **Micron**: uploaded **verbatim (1:1)** — no escaping, no conversion, no
   added newline. Use it for existing `.mu` pages or hand-written Micron markup.
 
-"Vom Pico laden" downloads a `.mu` file and automatically switches to Micron
-mode so existing Micron code is not mangled. Per-page drafts are kept in
-`localStorage` separately for each mode; nothing is sent to the hosting server.
-A **Focus mode** hides the setup form and sidebar for writing, and `Ctrl/Cmd+S`
-saves and syncs directly. The **DE | EN** switch in the header translates the
-whole interface (choice saved in `localStorage`; `?lang=en` forces English).
-WebSerial needs HTTPS or localhost (Chrome/Edge).
+Clicking a page in the list opens your local draft of it if there is one,
+otherwise it loads the `.mu` file from the Pico and switches to Micron mode so
+existing Micron code is not mangled ("More → Load version from Pico" fetches it
+explicitly). Per-page drafts are kept in `localStorage`; nothing is sent to the
+hosting server. **Focus** hides everything but the editor (Esc leaves it), and
+`Ctrl/Cmd+S` saves to the Pico. Without a connection, saving keeps the draft and
+points to the connect button. The **DE | EN** switch in the header translates
+the whole interface (first visit follows the browser language, the choice is
+saved in `localStorage`; `?lang=en` forces English). WebSerial needs HTTPS or
+localhost (Chrome/Edge).
 
 The flasher uses the MIT-licensed
 [pico⚡flash](https://github.com/piersfinlayson/picoflash) PICOBOOT library,
@@ -350,8 +373,8 @@ tools/madpico.py stamp --force    # compute a new one anyway
 ```
 
 In the browser, the stamp is computed automatically right after flashing (or on
-connect) via `!stampinfo` / `!stamp <hex>`; the "Set announce stamp" button
-repeats it on demand, also for a UF2-flashed node.
+connect) via `!stampinfo` / `!stamp <hex>`; the "Check announce stamp" button
+(under "Other ways & extras") repeats it on demand, also for a UF2-flashed node.
 
 The Pico checks the stamp at boot (one SHA-256) and appends it to every
 announce, including the ones answering path requests. If Python RNS 1.6.2+

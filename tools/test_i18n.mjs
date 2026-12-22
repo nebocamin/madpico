@@ -19,17 +19,28 @@ function vars(str) {
 }
 for (const key of de) {
 	assert.equal(vars(dict.de[key]), vars(dict.en[key]), 'placeholder mismatch: ' + key);
+	assert.ok(dict.de[key].trim() && dict.en[key].trim(), 'empty text: ' + key);
 }
 
 const html = fs.readFileSync(path.join(root, 'web/index.html'), 'utf8');
 const used = new Set();
+// static markup
 for (const m of html.matchAll(/data-i18n(?:-html|-placeholder|-title)?="([A-Za-z0-9_]+)"/g)) used.add(m[1]);
-for (const m of html.matchAll(/\b(?:t|flog|flogUpdate|say|setStatus|setFwInfo)\(\s*'([A-Za-z0-9_]+)'/g)) used.add(m[1]);
-// keys inside lookup tables, e.g. LOG_CLASS = { flashReady: 'ready' } and USB_DENIED_HINT = { linux: 'flashAccessDenied' }
-for (const table of ['LOG_CLASS', 'USB_DENIED_HINT']) {
+// t('key'), flog('key'), setStatus('key', ...) and friends, including `cond ? 'a' : 'b'` arguments
+const calls = '\\b(?:t|flog|flogUpdate|say|setStatus|setFwInfo)\\(';
+for (const m of html.matchAll(new RegExp(calls + "\\s*'([A-Za-z0-9_]+)'", 'g'))) used.add(m[1]);
+for (const m of html.matchAll(new RegExp(calls + "[^()]*?\\?\\s*'([A-Za-z0-9_]+)'\\s*:\\s*'([A-Za-z0-9_]+)'", 'g'))) {
+	used.add(m[1]);
+	used.add(m[2]);
+}
+// validation errors: { field: 'ssid', key: 'errSsidMissing' }
+for (const m of html.matchAll(/\bkey:\s*'([A-Za-z0-9_]+)'/g)) used.add(m[1]);
+// lookup tables
+const tables = { LOG_CLASS: 'keys', USB_DENIED_HINT: 'values', MODE_HELP: 'values', PLACEHOLDER: 'values', SUPPORT_HINT: 'values' };
+for (const [table, part] of Object.entries(tables)) {
 	const body = html.match(new RegExp('const ' + table + ' = \\{([\\s\\S]*?)\\};'));
 	assert.ok(body, 'lookup table not found: ' + table);
-	const re = table === 'LOG_CLASS' ? /([A-Za-z0-9_]+):/g : /:\s*'([A-Za-z0-9_]+)'/g;
+	const re = part === 'keys' ? /([A-Za-z0-9_]+):/g : /:\s*'([A-Za-z0-9_]+)'/g;
 	for (const m of body[1].matchAll(re)) used.add(m[1]);
 }
 used.add('flashAccessDeniedOther');
@@ -40,8 +51,8 @@ for (const key of used) {
 }
 
 globalThis.I18N.setLang('en');
-assert.match(globalThis.I18N.t('pageTitle'), /Pages/);
+assert.match(globalThis.I18N.t('tabWrite'), /Write/);
 globalThis.I18N.setLang('de');
-assert.match(globalThis.I18N.t('pageTitle'), /Seiten/);
+assert.match(globalThis.I18N.t('tabWrite'), /Seiten/);
 
 console.log(`OK: DE/EN dictionaries (${de.length} keys) and ${used.size} used i18n keys`);

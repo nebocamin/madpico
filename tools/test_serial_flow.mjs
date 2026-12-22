@@ -181,10 +181,10 @@ const deps = {
 };
 const app = new Function('deps', `
 	const { t, sleep, flog, flogUpdate, setStatus, setConn, renderFileList, Stamp, navigator, setTimeout } = deps;
-	let busy = false, remoteFiles = [], selectedRemote = null;
+	let busy = false, remoteFiles = [], selectedRemote = null, lastDf = null;
 	${appCode}
 	const pico = new PicoSerial();
-	return { pico, rebootToBootloader, ensureStamp, get busy() { return busy; } };
+	return { pico, rebootToBootloader, ensureStamp, get busy() { return busy; }, get nodeAddress() { return nodeAddress; } };
 `)(deps);
 const pico = app.pico;
 
@@ -264,6 +264,17 @@ await scenario('after flash: stamp already valid (identity kept in LittleFS)', a
 	await app.ensureStamp({ afterFlash: true });
 	assert.deepEqual(log, ['stampWaiting', 'stampConnecting', 'stampAlreadyValid']);
 	assert.equal(dev.port.isOpen, false);
+	// the node address shown to the user is the destination hash at the start of the material
+	assert.equal(app.nodeAddress, Buffer.from(dev.material.subarray(0, 16)).toString('hex'));
+});
+
+await scenario('Write tab: disconnect forgets the node address', async () => {
+	const dev = addDevice({ stamp: 'valid' });
+	await pico.connect(dev.port);
+	await app.ensureStamp({ auto: true });
+	assert.equal(app.nodeAddress.length, 32);
+	await app.rebootToBootloader();
+	assert.equal(app.nodeAddress, null);
 });
 
 await scenario('after flash: no granted port gives a hint and never opens a chooser', async () => {
