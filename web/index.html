@@ -1,0 +1,995 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>madpico – Setup & Seiten</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #12161b; --bg2: #0f1318; --card: #1a2028; --line: #2d3742;
+  --fg: #e7edf3; --dim: #9aa7b4; --accent: #58c2a8; --accent2: #3ea88f;
+  --danger: #ffb454; --warn: #f0c36a;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.55 system-ui, -apple-system, sans-serif; }
+header { padding: 1rem 1.25rem; border-bottom: 1px solid var(--line); background: #161c23; position: sticky; top: 0; z-index: 5; }
+header .inner { max-width: 1180px; margin: 0 auto; display: flex; gap: 1rem; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+h1 { margin: 0; font-size: 1.25rem; font-weight: 700; letter-spacing: .01em; }
+h1 span { color: var(--accent); }
+.sub { color: var(--dim); font-size: .9rem; margin-top: .15rem; }
+nav { display: flex; gap: .4rem; flex-wrap: wrap; }
+.tab { padding: .55rem .9rem; border: 1px solid var(--line); border-radius: .45rem; background: transparent; color: var(--dim); cursor: pointer; font: inherit; }
+.tab.active { background: #22303a; color: var(--fg); border-color: #44606a; }
+.tab:hover { color: var(--fg); }
+main { max-width: 1180px; margin: 0 auto; padding: 1rem 1.25rem 3rem; }
+.view { display: none; }
+.view.active { display: block; }
+.grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
+@media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: .7rem; padding: 1rem 1.1rem; margin: 0 0 1rem; }
+.card h2 { font-size: 1.02rem; margin: 0 0 .75rem; }
+.card h3 { font-size: .92rem; margin: .9rem 0 .4rem; color: var(--dim); font-weight: 600; }
+p { margin: .5rem 0; color: var(--dim); }
+label { display: block; margin: .75rem 0; font-weight: 600; font-size: .92rem; }
+label small { font-weight: 400; color: var(--dim); }
+input, select, textarea { display: block; width: 100%; margin-top: .3rem; padding: .6rem .7rem; border: 1px solid var(--line); border-radius: .4rem; background: #10151a; color: var(--fg); font: inherit; }
+input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.row { display: flex; gap: .8rem; }
+.row > * { flex: 1; min-width: 0; }
+@media (max-width: 600px) { .row { flex-direction: column; gap: 0; } }
+button { padding: .6rem 1rem; margin: .25rem .35rem .25rem 0; border: 1px solid var(--line); border-radius: .4rem; background: #27313b; color: var(--fg); font: inherit; cursor: pointer; }
+button:hover:not(:disabled) { border-color: #5a7a86; }
+button:disabled { opacity: .5; cursor: default; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #0c1512; font-weight: 700; }
+button.primary:hover:not(:disabled) { background: var(--accent2); }
+button.ghost { background: transparent; }
+button.small { padding: .35rem .65rem; font-size: .85rem; }
+progress { width: 100%; height: .7rem; accent-color: var(--accent); }
+pre.log { white-space: pre-wrap; word-break: break-word; background: #0f1419; border: 1px solid var(--line); border-radius: .4rem; padding: .7rem; min-height: 4.5rem; max-height: 14rem; overflow: auto; font-size: .82rem; margin: .5rem 0 0; }
+.hint { font-size: .86rem; color: var(--dim); }
+.warn { border-left: 3px solid var(--danger); padding-left: .75rem; }
+.ok { color: var(--accent); }
+.bad { color: var(--danger); }
+.pill { display: inline-block; padding: .15rem .55rem; border-radius: 999px; font-size: .78rem; border: 1px solid var(--line); color: var(--dim); }
+.pill.on { color: #bff0e4; border-color: #2e6b5c; background: #162a25; }
+
+/* Editor layout */
+.editor-shell { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 1rem; align-items: stretch; }
+@media (max-width: 980px) { .editor-shell { grid-template-columns: 1fr; } }
+.sidebar .card { height: 100%; }
+.page-list { list-style: none; padding: 0; margin: .5rem 0 0; max-height: 320px; overflow: auto; border: 1px solid var(--line); border-radius: .4rem; background: #10151a; }
+.page-list li { padding: .5rem .65rem; border-bottom: 1px solid #1f2730; cursor: pointer; font-size: .88rem; display: flex; justify-content: space-between; gap: .5rem; }
+.page-list li:last-child { border-bottom: 0; }
+.page-list li:hover { background: #182028; }
+.page-list li.active { background: #1c2d33; color: #c9f3e8; }
+.page-list .meta { color: var(--dim); font-size: .78rem; white-space: nowrap; }
+.page-list .empty { color: var(--dim); cursor: default; }
+.toolbar { display: flex; gap: .5rem; align-items: flex-end; flex-wrap: wrap; margin-bottom: .6rem; }
+.toolbar .grow { flex: 1 1 180px; min-width: 0; }
+.toolbar label { margin: 0; }
+.editor-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; min-height: 58vh; }
+.editor-grid.single { grid-template-columns: 1fr; }
+.editor-pane { display: flex; flex-direction: column; min-width: 0; }
+.editor-pane label { margin: 0 0 .3rem; display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; }
+.editor-pane textarea { flex: 1; min-height: 52vh; resize: vertical; font: 13px/1.55 ui-monospace, SFMono-Regular, Consolas, monospace; tab-size: 2; }
+#micronOut { background: #0d1116; color: #cfd8e3; }
+.statusbar { margin-top: .6rem; display: flex; gap: .8rem; align-items: center; flex-wrap: wrap; font-size: .84rem; color: var(--dim); }
+.statusbar .spacer { flex: 1; }
+
+/* Mode switch */
+.mode-switch { display: inline-flex; padding: 2px; gap: 2px; border: 1px solid var(--line); border-radius: .5rem; background: #10151a; }
+.mode-switch button { margin: 0; border: 0; padding: .45rem .85rem; border-radius: .35rem; background: transparent; color: var(--dim); font-weight: 600; font-size: .88rem; }
+.mode-switch button:hover:not(.active) { color: var(--fg); border: 0; }
+.mode-switch button.active { background: #29423c; color: #c9f3e8; box-shadow: inset 0 0 0 1px #3a6b5d; }
+body[data-mode="mu"] .template-box { display: none !important; }
+
+/* Focus mode */
+body.focus header .sub, body.focus nav .tab:not([data-view="write"]),
+body.focus #setupView, body.focus .sidebar, body.focus .setup-hint { display: none !important; }
+body.focus header { padding: .6rem 1rem; }
+body.focus main { max-width: 1400px; padding: .6rem 1rem 1rem; }
+body.focus .editor-shell { grid-template-columns: 1fr; }
+body.focus .editor-grid { min-height: calc(100vh - 150px); }
+body.focus .editor-grid.single { grid-template-columns: 1fr; }
+body.focus .editor-pane textarea { min-height: calc(100vh - 190px); }
+body.focus .focus-hide, body.focus .template-box { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <div class="inner">
+    <div>
+      <h1><span>madpico</span> · Setup & Seiten</h1>
+      <div class="sub">Pico 2 W flashen, dann Markdown schreiben und als Micron-Seite auf den Node syncen.</div>
+    </div>
+    <nav>
+      <button class="tab active" data-view="setup">1. Setup / Flashen</button>
+      <button class="tab" data-view="write">2. Schreiben / Sync</button>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <!-- SETUP VIEW -->
+  <section id="setupView" class="view active">
+    <div class="grid">
+      <div>
+        <div class="card">
+          <h2>WLAN & Node konfigurieren</h2>
+          <p>Diese Werte werden vor dem Flashen in die Firmware geschrieben. Der Pico verbindet sich damit beim ersten Start.</p>
+          <form id="config">
+            <label>SSID des WLANs <small>(nur 2,4 GHz)</small>
+              <input id="ssid" maxlength="31" required autocomplete="off" placeholder="z. B. mein-wlan">
+            </label>
+            <label>WLAN-Passwort <small>(bei offenen Netzen leer)</small>
+              <input id="password" type="password" maxlength="63" autocomplete="new-password">
+            </label>
+            <div class="row">
+              <label>TCP-Ziel <small>(rnsd / Transport-Node)</small>
+                <input id="tcpHost" maxlength="63" placeholder="192.168.1.10 oder host.example.org">
+              </label>
+              <label>Port
+                <input id="tcpPort" type="number" min="1" max="65535" value="4242">
+              </label>
+            </div>
+            <label>Knotenname in NomadNet
+              <input id="nodeName" maxlength="31" value="madpico">
+            </label>
+            <p class="hint">Leer gelassenes TCP-Ziel bedeutet: kein TCP-Interface. Für die meisten Setups brauchst du einen rnsd oder öffentlichen Transport-Node.</p>
+            <div style="margin-top:.8rem">
+              <button type="submit" id="flash" class="primary" disabled>Firmware flashen</button>
+              <button type="button" id="download" disabled>Konfigurierte UF2 herunterladen</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <h2>Pico in den Bootloader bringen</h2>
+          <p><strong>BOOTSEL</strong> gedrückt halten, Pico per USB anschließen, dann loslassen. Wenn die alte Firmware noch läuft, reicht der Button (1200-Baud-Reset).</p>
+          <button type="button" id="bootloader">Per USB neu starten (Bootloader)</button>
+          <p id="fwinfo" class="hint" style="margin-top:.7rem">Firmware wird geladen …</p>
+        </div>
+      </div>
+
+      <div>
+        <div class="card">
+          <h2>Flash-Fortschritt</h2>
+          <progress id="progress" value="0" max="100"></progress>
+          <pre id="flashLog" class="log" aria-live="polite"></pre>
+          <p class="hint warn" style="margin-top:.8rem">Die Zugangsdaten liegen unverschlüsselt im Firmware-Flash. Node-Identität und gespeicherte Seiten im LittleFS bleiben beim Flashen erhalten.</p>
+        </div>
+
+        <div class="card">
+          <h2>Danach</h2>
+          <p>Nach dem ersten Start erstellt der Node seine Identität und Default-Seiten. Dann kannst du im Tab <strong>Schreiben / Sync</strong> den Pico per USB verbinden und eigene Seiten hochladen.</p>
+          <p class="hint">Tipp: Für den Announce-Stamp (RNS 1.6.2+) einmal lokal <code>tools/madpico.py stamp</code> ausführen, wenn du das Repo zur Hand hast.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+  <!-- WRITE / SYNC VIEW -->
+  <section id="writeView" class="view">
+    <div class="editor-shell">
+      <aside class="sidebar">
+        <div class="card">
+          <h2>Node-Verbindung</h2>
+          <p class="hint">Verbinde den Pico per USB. Der Browser spricht das gleiche Serial-Protokoll wie <code>tools/madpico.py</code>.</p>
+          <div>
+            <button id="connectBtn" class="primary">Pico verbinden</button>
+            <button id="disconnectBtn" class="ghost" disabled>Trennen</button>
+          </div>
+          <p style="margin-top:.7rem"><span id="connPill" class="pill">nicht verbunden</span></p>
+
+          <h3>Seiten auf dem Pico</h3>
+          <div style="display:flex; gap:.4rem; flex-wrap:wrap;">
+            <button id="refreshPages" class="small" disabled>Aktualisieren</button>
+            <button id="newPage" class="small">Neue Seite</button>
+          </div>
+          <ul id="pageList" class="page-list">
+            <li class="empty">Noch nicht verbunden.</li>
+          </ul>
+          <p class="hint">Klick lädt den lokalen Entwurf. „Vom Pico laden“ holt die <code>.mu</code>-Datei und schaltet automatisch in den Micron-Modus.</p>
+        </div>
+      </aside>
+
+      <div>
+        <div class="card">
+          <div class="toolbar">
+            <div class="mode-switch" role="group" aria-label="Eingabemodus">
+              <button type="button" id="modeMd" class="active">Markdown</button>
+              <button type="button" id="modeMu">Micron</button>
+            </div>
+            <div class="grow">
+              <label>Seitenname <small>(wird zu <code>/page/&lt;name&gt;.mu</code>)</small>
+                <input id="pageName" placeholder="z. B. index oder notizen/idee" spellcheck="false">
+              </label>
+            </div>
+            <div class="template-box" style="min-width:150px">
+              <label>Vorlage
+                <select id="templateSelect">
+                  <option value="blank">Leer</option>
+                  <option value="note">Notiz</option>
+                  <option value="log">Logbuch-Eintrag</option>
+                  <option value="index">Index-Seite</option>
+                </select>
+              </label>
+            </div>
+            <div class="template-box" style="display:flex; gap:.4rem; align-items:flex-end; flex-wrap:wrap;">
+              <button id="applyTemplate" class="small focus-hide">Einfügen</button>
+            </div>
+          </div>
+
+          <div class="toolbar" style="margin-top:-.2rem;">
+            <button id="saveSync" class="primary" disabled>Speichern &amp; auf Pico syncen</button>
+            <button id="loadFromPico" disabled>Vom Pico laden</button>
+            <button id="downloadMu" class="ghost">Als .mu herunterladen</button>
+            <button id="deleteFromPico" class="ghost" disabled>Löschen</button>
+            <span style="flex:1"></span>
+            <button id="togglePreview" class="small">Vorschau</button>
+            <button id="toggleFocus" class="small">Fokus-Modus</button>
+          </div>
+
+          <div id="editorGrid" class="editor-grid single">
+            <div class="editor-pane">
+              <label id="editorLabel">Markdown <small id="mdMeta" class="hint"></small></label>
+              <textarea id="mdInput" spellcheck="false" placeholder="# Meine Seite
+
+Schreib hier in Markdown...
+
+- Wird beim Speichern nach Micron (.mu) konvertiert
+- Und direkt per USB auf den Pico hochgeladen"></textarea>
+            </div>
+            <div class="editor-pane preview-pane" id="previewPane" style="display:none;">
+              <label>Micron-Vorschau <small class="hint">das wird auf den Pico geschrieben</small></label>
+              <textarea id="micronOut" readonly spellcheck="false"></textarea>
+            </div>
+          </div>
+
+          <div class="statusbar">
+            <span id="editorStatus">Bereit.</span>
+            <span class="spacer"></span>
+            <span id="charMeta" class="hint"></span>
+          </div>
+        </div>
+
+        <div class="card setup-hint">
+          <h2>Markdown vs. Micron</h2>
+          <p><strong>Markdown-Modus:</strong> Beim Speichern wird dein Text lokal nach Micron (<code>.mu</code>) konvertiert und per USB-Serial (<code>!put</code>) auf den Pico geladen.</p>
+          <p><strong>Micron-Modus:</strong> Genau das, was im Editor steht, wird <em>unverändert</em> (1:1, ohne Escapen oder Konvertieren) auf den Pico geschrieben. Ideal für bestehende <code>.mu</code>-Seiten und direktes Micron-Markup.</p>
+          <p class="hint">„Vom Pico laden“ schaltet automatisch auf Micron, damit vorhandener Micron-Code nicht zerstört wird. Entwürfe werden pro Modus getrennt im Browser gespeichert.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script src="uf2.js"></script>
+<script src="md2mu.js"></script>
+<script type="module">
+import { Picoboot, Target } from './vendor/picoflash/index.js';
+
+const $ = (id) => document.getElementById(id);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/* ---------------- tabs ---------------- */
+function showView(name) {
+  for (const v of document.querySelectorAll('.view')) v.classList.toggle('active', v.id === name + 'View');
+  for (const b of document.querySelectorAll('.tab')) b.classList.toggle('active', b.dataset.view === name);
+  history.replaceState(null, '', '#' + name);
+}
+for (const b of document.querySelectorAll('.tab')) b.addEventListener('click', () => showView(b.dataset.view));
+if (location.hash === '#write') showView('write');
+
+/* ---------------- flash/setup ---------------- */
+let image = null;
+let flashing = false;
+
+function flog(message) {
+  const line = document.createElement('div');
+  line.textContent = new Date().toLocaleTimeString() + '  ' + message;
+  $('flashLog').append(line);
+  $('flashLog').scrollTop = $('flashLog').scrollHeight;
+}
+function fprogress(percent) { $('progress').value = Math.max(0, Math.min(100, percent)); }
+function setFlashBusy(on) {
+  flashing = on;
+  for (const id of ['flash', 'download']) $(id).disabled = on || !image;
+}
+function settings() {
+  return {
+    ssid: $('ssid').value.trim(),
+    password: $('password').value,
+    tcpHost: $('tcpHost').value.trim(),
+    tcpPort: $('tcpPort').value,
+    nodeName: $('nodeName').value.trim() || 'madpico',
+  };
+}
+
+async function loadFirmware() {
+  try {
+    const response = await fetch('firmware.uf2', { cache: 'no-store' });
+    if (!response.ok) throw new Error('HTTP ' + response.status);
+    image = new Uint8Array(await response.arrayBuffer());
+    const blocks = UF2Patch.parse(image);
+    $('fwinfo').textContent = 'Firmware geladen: ' + blocks.length + ' UF2-Blöcke, ' + Math.round(image.length / 1024) + ' KB. Bereit zum Patchen.';
+    setFlashBusy(false);
+    flog('Firmware bereit.');
+  } catch (error) {
+    $('fwinfo').textContent = 'Firmware konnte nicht geladen werden (' + error.message + '). Du kannst die Seite trotzdem für den Editor nutzen; zum Flashen firmware.uf2 neben index.html ablegen.';
+    flog('Firmware nicht geladen: ' + error.message);
+  }
+}
+
+function patchedImage() {
+  if (!image) throw new Error('Keine Firmware geladen');
+  return UF2Patch.patch(image, settings());
+}
+
+function downloadBlob(name, bytes) {
+  const url = URL.createObjectURL(new Blob([bytes], { type: 'application/octet-stream' }));
+  const a = document.createElement('a');
+  a.href = url; a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+}
+
+async function rebootToBootloader() {
+  if (!navigator.serial) { flog('WebSerial fehlt: BOOTSEL halten und Pico neu anschließen.'); return; }
+  try {
+    const port = await navigator.serial.requestPort({ filters: [{ usbVendorId: 0x2E8A }] });
+    await port.open({ baudRate: 1200 });
+    await port.setSignals({ dataTerminalReady: false });
+    await sleep(150);
+    await port.close();
+    flog('Neustart ausgelöst. Der Pico sollte jetzt als RP2350-Bootloader erscheinen.');
+  } catch (error) {
+    flog('Neustart fehlgeschlagen: ' + error.message);
+  }
+}
+
+async function flashFirmware() {
+  setFlashBusy(true);
+  fprogress(0);
+  let picoboot = null;
+  try {
+    const firmware = patchedImage();
+    flog('Einstellungen in die Firmware geschrieben.');
+    picoboot = await Picoboot.requestDevice([new Target('RP2350')]);
+    const connection = await picoboot.connect();
+    flog('Bootloader verbunden: ' + picoboot.getTarget().toString());
+    await connection.resetInterface();
+    await connection.setExclusiveAccess(1);
+    await connection.exitXip();
+
+    const sectors = UF2Patch.sectors(firmware);
+    const total = sectors.reduce((sum, s) => sum + s.data.length, 0);
+    let written = 0;
+    for (const sector of sectors) {
+      const size = Math.ceil(sector.data.length / 4096) * 4096;
+      await connection.flashErase(sector.addr, size);
+      await connection.flashWrite(sector.addr, sector.data);
+      written += sector.data.length;
+      fprogress(written / total * 75);
+    }
+    flog('Firmware geschrieben (' + sectors.length + ' Sektoren), lese zur Kontrolle zurück ...');
+
+    let checked = 0;
+    for (const sector of sectors) {
+      const actual = await connection.flashRead(sector.addr, sector.data.length);
+      for (let i = 0; i < sector.data.length; ++i) {
+        if (actual[i] !== sector.data[i]) throw new Error('Flash-Inhalt stimmt nicht bei 0x' + (sector.addr + i).toString(16));
+      }
+      checked += sector.data.length;
+      fprogress(75 + checked / total * 25);
+    }
+
+    await connection.reboot(100);
+    fprogress(100);
+    flog('Fertig. Der Pico startet jetzt als "' + settings().nodeName + '".');
+  } catch (error) {
+    flog('FEHLER: ' + error.message);
+  } finally {
+    if (picoboot) await picoboot.disconnect();
+    setFlashBusy(false);
+  }
+}
+
+if (!window.isSecureContext) flog('Achtung: WebUSB/WebSerial brauchen HTTPS oder http://localhost.');
+if (!navigator.usb) flog('Achtung: Kein WebUSB (Chrome/Edge nötig) – Flashen im Browser nicht möglich.');
+if (!navigator.serial) flog('Achtung: Kein WebSerial – Seiten-Sync im Browser nicht möglich.');
+
+$('config').addEventListener('submit', (e) => { e.preventDefault(); flashFirmware(); });
+$('download').addEventListener('click', () => {
+  try { downloadBlob('madpico-konfiguriert.uf2', patchedImage()); flog('UF2-Datei heruntergeladen.'); }
+  catch (error) { flog('FEHLER: ' + error.message); }
+});
+$('bootloader').addEventListener('click', rebootToBootloader);
+loadFirmware();
+
+/* ---------------- serial protocol (madpico.py compatible) ---------------- */
+class PicoSerial {
+  constructor() {
+    this.port = null;
+    this.reader = null;
+    this.writer = null;
+    this.buf = new Uint8Array(0);
+    this.rxBytes = 0;
+    this._readPump = null;
+    this._closed = false;
+  }
+
+  get connected() { return !!this.port && !!this.writer && !this._closed; }
+
+  async connect() {
+    if (!navigator.serial) throw new Error('WebSerial wird von diesem Browser nicht unterstützt.');
+    const port = await navigator.serial.requestPort({ filters: [{ usbVendorId: 0x2E8A }] });
+    const portInfo = port.getInfo ? port.getInfo() : {};
+    if (portInfo.usbProductId === 0x000F) {
+      throw new Error('Das ist der RP2350-Bootloader (PID 0x000f), nicht die laufende Firmware. ' +
+        'Bitte BOOTSEL loslassen und den Pico neu anschließen, sodass die normale Firmware startet, dann erneut verbinden.');
+    }
+    // DTR MUST be high: arduino-pico's USB-CDC does not send serial data while
+    // DTR is low (tools/madpico.py sets self.ser.dtr = True for the same reason).
+    // WebSerial defaults dataTerminalReady to false, so set it explicitly.
+    await port.open({ baudRate: 115200, dataTerminalReady: true, flowControl: 'none' });
+    try { await port.setSignals({ dataTerminalReady: true }); } catch {}
+    this.port = port;
+    this._closed = false;
+    this.buf = new Uint8Array(0);
+    this.rxBytes = 0;
+    this.writer = port.writable.getWriter();
+    this._startReadPump();
+    await sleep(150);
+    // terminate any partial command line on the node; startup log noise is ignored by readLine()
+    await this.writeRaw(new TextEncoder().encode('\n'));
+    await sleep(50);
+  }
+
+  _startReadPump() {
+    const reader = this.port.readable.getReader();
+    this.reader = reader;
+    this._readPump = (async () => {
+      try {
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          if (value && value.length) { this.rxBytes += value.length; this._append(value); }
+        }
+      } catch (e) {
+        // disconnect/cancel
+      } finally {
+        try { reader.releaseLock(); } catch {}
+      }
+    })();
+  }
+
+  _append(chunk) {
+    const next = new Uint8Array(this.buf.length + chunk.length);
+    next.set(this.buf, 0);
+    next.set(chunk, this.buf.length);
+    this.buf = next;
+  }
+
+  async disconnect() {
+    this._closed = true;
+    try { if (this.reader) await this.reader.cancel(); } catch {}
+    try { if (this.writer) { this.writer.releaseLock(); } } catch {}
+    try { if (this.port) await this.port.close(); } catch {}
+    this.port = null; this.reader = null; this.writer = null;
+    this.buf = new Uint8Array(0);
+  }
+
+  async writeRaw(bytes) {
+    if (!this.writer) throw new Error('Nicht verbunden.');
+    await this.writer.write(bytes);
+  }
+
+  async writeLine(line) {
+    await this.writeRaw(new TextEncoder().encode(line + '\n'));
+  }
+
+  async _fill(deadline) {
+    // data arrives via pump
+    if (Date.now() > deadline) {
+      throw new Error('Timeout: keine !-Antwort vom Pico (' + this.rxBytes + ' Bytes empfangen).');
+    }
+    await sleep(15);
+  }
+
+  _findNewline() {
+    for (let i = 0; i < this.buf.length; i++) if (this.buf[i] === 10) return i;
+    return -1;
+  }
+
+  async readLine(timeoutMs = 8000) {
+    const deadline = Date.now() + timeoutMs;
+    while (true) {
+      const nl = this._findNewline();
+      if (nl >= 0) {
+        let lineBytes = this.buf.slice(0, nl);
+        if (lineBytes.length && lineBytes[lineBytes.length - 1] === 13) lineBytes = lineBytes.slice(0, -1);
+        this.buf = this.buf.slice(nl + 1);
+        const line = new TextDecoder().decode(lineBytes);
+        if (line.startsWith('!')) return line;
+        // ignore node log output
+        continue;
+      }
+      await this._fill(deadline);
+    }
+  }
+
+  async readExact(n, timeoutMs = 15000) {
+    const deadline = Date.now() + timeoutMs;
+    while (this.buf.length < n) await this._fill(deadline);
+    const data = this.buf.slice(0, n);
+    this.buf = this.buf.slice(n);
+    return data;
+  }
+
+  checkOk(line) {
+    if (line.startsWith('!err')) throw new Error(line.slice(5).trim() || 'Unbekannter Fehler vom Pico');
+    if (!line.startsWith('!ok')) throw new Error('Unerwartete Antwort: ' + line);
+    return line.slice(4).trim();
+  }
+
+  async command(line) { await this.writeLine('!' + line); }
+
+  async ping() {
+    await this.command('ping');
+    return this.checkOk(await this.readLine(4000));
+  }
+
+  async ls() {
+    await this.command('ls');
+    const files = [];
+    while (true) {
+      const line = await this.readLine(15000);
+      if (line.startsWith('!file ')) {
+        // !file <size> <crc32> <path>
+        const m = line.match(/^!file\s+(\d+)\s+([0-9a-fA-F]+)\s+(.+)$/);
+        if (m) files.push({ path: m[3], size: Number(m[1]), crc: m[2] });
+        continue;
+      }
+      this.checkOk(line);
+      return files;
+    }
+  }
+
+  async df() {
+    await this.command('df');
+    const out = this.checkOk(await this.readLine());
+    const parts = out.trim().split(/\s+/);
+    return { used: Number(parts[0]), total: Number(parts[1]) };
+  }
+
+  async rm(remote) {
+    await this.command('rm ' + remote);
+    this.checkOk(await this.readLine(8000));
+  }
+
+  async get(remote) {
+    await this.command('get ' + remote);
+    const line = await this.readLine(8000);
+    if (!line.startsWith('!data ')) {
+      this.checkOk(line);
+      throw new Error('Unerwartete Antwort: ' + line);
+    }
+    const m = line.match(/^!data\s+(\d+)\s+([0-9a-fA-F]+)$/);
+    if (!m) throw new Error('Ungültige data-Antwort: ' + line);
+    const size = Number(m[1]);
+    const expectedCrc = m[2].toLowerCase();
+    const data = await this.readExact(size, 30000);
+    this.checkOk(await this.readLine(8000));
+    const actual = (UF2Patch.crc32(data) >>> 0).toString(16).padStart(8, '0');
+    if (actual !== expectedCrc) throw new Error('CRC-Fehler beim Download (erwartet ' + expectedCrc + ', got ' + actual + ')');
+    return data;
+  }
+
+  async put(remote, data) {
+    const bytes = data instanceof Uint8Array ? data : new TextEncoder().encode(String(data));
+    const crc = (UF2Patch.crc32(bytes) >>> 0).toString(16).padStart(8, '0');
+    await this.command('put ' + remote + ' ' + bytes.length + ' ' + crc);
+    const line = await this.readLine(8000);
+    if (line !== '!ready') {
+      this.checkOk(line);
+      throw new Error('Unerwartete Antwort: ' + line);
+    }
+    // send in chunks
+    for (let i = 0; i < bytes.length; i += 1024) {
+      await this.writeRaw(bytes.slice(i, i + 1024));
+      if (i % 4096 === 0) await sleep(0);
+    }
+    this.checkOk(await this.readLine(30000));
+  }
+}
+
+/* ---------------- editor + sync ---------------- */
+const pico = new PicoSerial();
+let remoteFiles = [];
+let selectedRemote = null;
+let busy = false;
+
+function setStatus(msg, bad) {
+  $('editorStatus').textContent = msg;
+  $('editorStatus').className = bad ? 'bad' : '';
+}
+function setConn(connected, label) {
+  $('connPill').textContent = label || (connected ? 'verbunden' : 'nicht verbunden');
+  $('connPill').className = 'pill ' + (connected ? 'on' : '');
+  $('connectBtn').disabled = connected;
+  $('disconnectBtn').disabled = !connected;
+  $('refreshPages').disabled = !connected;
+  $('saveSync').disabled = !connected || busy;
+  $('loadFromPico').disabled = !connected || busy;
+  $('deleteFromPico').disabled = !connected || busy;
+}
+
+function normName(input) {
+  let name = String(input || '').trim().replace(/\\/g, '/').replace(/^\/+/, '');
+  if (!name) return '';
+  // if user included /page/ prefix, strip it
+  name = name.replace(/^page\//, '');
+  // convert common source extensions
+  if (name.endsWith('.md')) name = name.slice(0, -3) + '.mu';
+  else if (name.endsWith('.markdown')) name = name.slice(0, -9) + '.mu';
+  else if (name.endsWith('.gmi')) name = name.slice(0, -4) + '.mu';
+  else if (!name.endsWith('.mu')) name = name + '.mu';
+  return name;
+}
+
+let mode = 'md'; // 'md' = Markdown -> Micron, 'mu' = Micron 1:1
+
+function draftKey(name) { return 'madpico.draft.' + name; }
+function loadDraft(name) {
+  const raw = localStorage.getItem(draftKey(name));
+  if (!raw) return null;
+  try {
+    const obj = JSON.parse(raw);
+    if (obj && typeof obj.text === 'string') {
+      return { mode: obj.mode === 'mu' ? 'mu' : 'md', text: obj.text };
+    }
+  } catch {}
+  return { mode: 'md', text: raw }; // older plain-text drafts
+}
+function saveDraft(name, text) {
+  localStorage.setItem(draftKey(name), JSON.stringify({ mode: mode, text: text }));
+}
+
+function currentText() { return $('mdInput').value; }
+function currentMicron() {
+  const text = currentText();
+  // Micron mode: verbatim, no escaping, no conversion of any kind.
+  if (mode === 'mu') return text;
+  return Md2Mu.convert(text, { pagePrefix: ':/page/' });
+}
+
+function setMode(next, announce = true) {
+  mode = next === 'mu' ? 'mu' : 'md';
+  document.body.dataset.mode = mode;
+  $('modeMd').classList.toggle('active', mode === 'md');
+  $('modeMu').classList.toggle('active', mode === 'mu');
+  localStorage.setItem('madpico.mode', mode);
+  updatePreview();
+  if (announce) {
+    setStatus(mode === 'mu'
+      ? 'Micron-Modus: der Text wird 1:1 (ohne Konvertierung, ohne Escapen) auf den Pico geschrieben.'
+      : 'Markdown-Modus: beim Speichern wird Markdown nach Micron (.mu) konvertiert.');
+  }
+}
+
+function updatePreview() {
+  const text = currentText();
+  const out = currentMicron();
+  $('micronOut').value = out;
+  const isMu = mode === 'mu';
+  $('editorLabel').childNodes[0].textContent = isMu ? 'Micron ' : 'Markdown ';
+  $('mdMeta').textContent = text.length + ' Zeichen';
+  $('charMeta').textContent = (isMu ? 'Micron 1:1' : 'Markdown → Micron') +
+    ' · Eingabe: ' + text.length + ' Zeichen · Upload: ' + new TextEncoder().encode(out).length + ' Bytes';
+  $('mdInput').placeholder = isMu
+    ? '>Meine Seite\n\nMicron direkt schreiben – wird 1:1 auf den Pico übernommen.\n\n`[Mehr`:/page/other.mu]'
+    : '# Meine Seite\n\nSchreib hier in Markdown...\n\n- Wird beim Speichern nach Micron (.mu) konvertiert\n- Und direkt per USB auf den Pico hochgeladen';
+}
+
+function renderFileList() {
+  const ul = $('pageList');
+  ul.innerHTML = '';
+  if (!pico.connected) {
+    ul.innerHTML = '<li class="empty">Noch nicht verbunden.</li>';
+    return;
+  }
+  if (!remoteFiles.length) {
+    ul.innerHTML = '<li class="empty">Keine Seiten gefunden.</li>';
+    return;
+  }
+  for (const f of remoteFiles) {
+    const li = document.createElement('li');
+    li.className = selectedRemote === f.path ? 'active' : '';
+    const name = document.createElement('span');
+    name.textContent = f.path;
+    const meta = document.createElement('span');
+    meta.className = 'meta';
+    meta.textContent = f.size + ' B';
+    li.append(name, meta);
+    li.addEventListener('click', () => selectRemote(f.path));
+    ul.append(li);
+  }
+}
+
+async function refreshPages() {
+  if (!pico.connected) return;
+  setStatus('Seitenliste wird geladen ...');
+  try {
+    remoteFiles = await pico.ls();
+    remoteFiles.sort((a, b) => a.path.localeCompare(b.path));
+    renderFileList();
+    const df = await pico.df().catch(() => null);
+    if (df) setStatus('Verbunden. ' + remoteFiles.length + ' Seite(n), Flash: ' + df.used + ' / ' + df.total + ' Bytes belegt.');
+    else setStatus('Verbunden. ' + remoteFiles.length + ' Seite(n) gefunden.');
+  } catch (e) {
+    setStatus('Fehler beim Laden: ' + e.message, true);
+  }
+}
+
+async function connect() {
+  try {
+    setStatus('Verbinde ...');
+    await pico.connect();
+    let info = null;
+    let lastErr = null;
+    for (let attempt = 0; attempt < 3 && !info; ++attempt) {
+      try { info = await pico.ping(); }
+      catch (e) { lastErr = e; if (attempt < 2) await sleep(500); }
+    }
+    if (!info) {
+      throw new Error((lastErr ? lastErr.message : 'Keine Antwort') +
+        ' · Läuft die normale Firmware (nicht BOOTSEL)? Nach dem Flashen kann der erste Start mehrere Sekunden dauern.');
+    }
+    setConn(true, 'verbunden: ' + info);
+    setStatus('Verbunden (' + info + ').');
+    await refreshPages();
+  } catch (e) {
+    setConn(false);
+    setStatus('Verbindung fehlgeschlagen: ' + e.message, true);
+    try { await pico.disconnect(); } catch {}
+  }
+}
+
+async function disconnect() {
+  try { await pico.disconnect(); } catch {}
+  remoteFiles = [];
+  selectedRemote = null;
+  renderFileList();
+  setConn(false);
+  setStatus('Getrennt.');
+}
+
+async function selectRemote(path) {
+  selectedRemote = path;
+  $('pageName').value = path;
+  renderFileList();
+  const draft = loadDraft(path);
+  if (draft) {
+    setMode(draft.mode, false);
+    $('mdInput').value = draft.text;
+    updatePreview();
+    setStatus('Lokaler Entwurf für ' + path + ' geladen (' + (draft.mode === 'mu' ? 'Micron 1:1' : 'Markdown') + ').');
+  } else {
+    setStatus(path + ' ausgewählt. „Vom Pico laden“ holt die .mu-Datei im Micron-Modus.');
+  }
+}
+
+async function loadFromPico() {
+  if (!pico.connected) return;
+  const name = normName($('pageName').value);
+  if (!name) { setStatus('Bitte Seitenname angeben.', true); return; }
+  try {
+    setStatus('Lade /page/' + name + ' ...');
+    const data = await pico.get(name);
+    const text = new TextDecoder().decode(data);
+    $('mdInput').value = text;
+    selectedRemote = name;
+    $('pageName').value = name;
+    // Loaded content is Micron source from the node: switch to 1:1 mode so nothing is escaped.
+    setMode('mu', false);
+    saveDraft(name, text);
+    updatePreview();
+    renderFileList();
+    setStatus('Von Pico geladen: /page/' + name + ' (' + data.length + ' Bytes) · Micron-Modus, 1:1.');
+  } catch (e) {
+    setStatus('Laden fehlgeschlagen: ' + e.message, true);
+  }
+}
+
+async function saveAndSync() {
+  if (!pico.connected) return;
+  const name = normName($('pageName').value);
+  if (!name) { setStatus('Bitte Seitenname angeben (z. B. index oder notizen/idee).', true); return; }
+  // basic client-side validation mirroring device rules
+  if (!/^[A-Za-z0-9._\/-]+$/.test(name) || name.includes('..') || name.startsWith('.') || name.includes('/.')) {
+    setStatus('Ungültiger Name. Erlaubt: Buchstaben, Zahlen, . _ - und / (keine versteckten Segmente).', true);
+    return;
+  }
+  const text = currentText();
+  const mu = currentMicron();
+  const bytes = new TextEncoder().encode(mu);
+  if (bytes.length > 16 * 1024) {
+    setStatus('Seite ist zu groß (' + bytes.length + ' Bytes). Limit ist 16384 Bytes.', true);
+    return;
+  }
+  try {
+    busy = true; setConn(true, $('connPill').textContent);
+    setStatus((mode === 'mu' ? 'Lade /page/' : 'Konvertiere Markdown → Micron und lade /page/') + name + ' hoch ...');
+    saveDraft(name, text);
+    await pico.put(name, bytes);
+    selectedRemote = name;
+    $('pageName').value = name;
+    updatePreview();
+    await refreshPages();
+    setStatus('Gespeichert & gesynct: /page/' + name + ' (' + bytes.length + ' Bytes, ' +
+      (mode === 'mu' ? 'Micron 1:1' : 'aus Markdown konvertiert') + ').');
+  } catch (e) {
+    setStatus('Sync fehlgeschlagen: ' + e.message, true);
+  } finally {
+    busy = false;
+    setConn(pico.connected, pico.connected ? $('connPill').textContent : undefined);
+  }
+}
+
+async function deleteFromPico() {
+  if (!pico.connected) return;
+  const name = normName($('pageName').value);
+  if (!name) { setStatus('Bitte Seitenname angeben.', true); return; }
+  if (!confirm('Seite /page/' + name + ' vom Pico löschen?')) return;
+  try {
+    setStatus('Lösche /page/' + name + ' ...');
+    await pico.rm(name);
+    if (selectedRemote === name) selectedRemote = null;
+    await refreshPages();
+    setStatus('Gelöscht: /page/' + name);
+  } catch (e) {
+    setStatus('Löschen fehlgeschlagen: ' + e.message, true);
+  }
+}
+
+function newPage() {
+  selectedRemote = null;
+  $('pageName').value = '';
+  $('mdInput').value = '';
+  updatePreview();
+  renderFileList();
+  setStatus('Neue Seite. Name vergeben, schreiben, dann speichern & syncen.');
+}
+
+$('connectBtn').addEventListener('click', connect);
+$('disconnectBtn').addEventListener('click', disconnect);
+$('refreshPages').addEventListener('click', refreshPages);
+$('loadFromPico').addEventListener('click', loadFromPico);
+$('saveSync').addEventListener('click', saveAndSync);
+$('deleteFromPico').addEventListener('click', deleteFromPico);
+$('newPage').addEventListener('click', newPage);
+$('downloadMu').addEventListener('click', () => {
+  const name = normName($('pageName').value) || 'seite.mu';
+  downloadBlob(name, new TextEncoder().encode(currentMicron()));
+  setStatus('Heruntergeladen: ' + name);
+});
+
+/* ---------------- preview / focus / templates ---------------- */
+$('togglePreview').addEventListener('click', () => {
+  const pane = $('previewPane');
+  const grid = $('editorGrid');
+  const show = pane.style.display === 'none';
+  pane.style.display = show ? '' : 'none';
+  grid.classList.toggle('single', !show);
+  $('togglePreview').textContent = show ? 'Vorschau aus' : 'Vorschau';
+  updatePreview();
+});
+
+function setFocus(on) {
+  document.body.classList.toggle('focus', on);
+  $('toggleFocus').textContent = on ? 'Fokus aus' : 'Fokus-Modus';
+  localStorage.setItem('madpico.focus', on ? '1' : '0');
+}
+$('toggleFocus').addEventListener('click', () => setFocus(!document.body.classList.contains('focus')));
+
+const templates = {
+  blank: '',
+  note: `# Notiz
+
+Kurzer Gedanke.
+
+## Details
+
+- Punkt 1
+- Punkt 2
+
+*Geschrieben unterwegs.*
+`,
+  log: `# Logbuch
+
+*Datum:* 2026-...
+
+Was heute passiert ist.
+
+## Beobachtungen
+
+- ...
+
+## Nächstes
+
+- ...
+`,
+  index: `# Mein Node
+
+Willkommen auf meinem madpico-Node.
+
+## Seiten
+
+- [Über diese Seite](:/page/about.mu)
+- [Status](:/page/status.mu)
+
+## Notizen
+
+Kurzer Text hier.
+`
+};
+
+$('modeMd').addEventListener('click', () => setMode('md'));
+$('modeMu').addEventListener('click', () => setMode('mu'));
+$('applyTemplate').addEventListener('click', () => {
+  if (mode !== 'md') { setMode('md'); }
+  const t = templates[$('templateSelect').value] || '';
+  if (!t) return;
+  const cur = $('mdInput').value;
+  if (cur.trim() && !confirm('Vorlage einfügen? Der aktuelle Text bleibt erhalten und die Vorlage wird angehängt.')) return;
+  $('mdInput').value = cur ? (cur.replace(/\s*$/, '\n\n') + t) : t;
+  updatePreview();
+  $('mdInput').focus();
+});
+
+/* autosave local draft */
+let saveTimer = null;
+$('mdInput').addEventListener('input', () => {
+  updatePreview();
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    const name = normName($('pageName').value);
+    if (name) saveDraft(name, $('mdInput').value);
+    localStorage.setItem('madpico.last', JSON.stringify({
+      name: $('pageName').value, text: $('mdInput').value, mode: mode
+    }));
+  }, 250);
+});
+$('pageName').addEventListener('input', () => {
+  const raw = localStorage.getItem('madpico.last');
+  let state = {};
+  try { state = raw ? JSON.parse(raw) : {}; } catch {}
+  state.name = $('pageName').value;
+  localStorage.setItem('madpico.last', JSON.stringify(state));
+});
+
+// keyboard shortcut: Ctrl/Cmd+S => save & sync
+document.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S')) {
+    e.preventDefault();
+    if (!pico.connected) { setStatus('Nicht verbunden – zuerst Pico per USB verbinden (Button „Pico verbinden“).', true); showView('write'); return; }
+    saveAndSync();
+  }
+});
+
+/* restore state */
+(function init() {
+  let state = {};
+  try { state = JSON.parse(localStorage.getItem('madpico.last') || '{}'); } catch {}
+  if (state.name) $('pageName').value = state.name;
+  $('mdInput').value = state.text != null ? state.text : templates.note;
+  const savedMode = localStorage.getItem('madpico.mode');
+  setMode(savedMode === 'mu' || state.mode === 'mu' ? 'mu' : 'md', false);
+  if (localStorage.getItem('madpico.focus') === '1') setFocus(true);
+  setConn(false);
+  renderFileList();
+  // show preview by default on wide screens? keep hidden for focus; user can toggle
+})();
+</script>
+</body>
+</html>

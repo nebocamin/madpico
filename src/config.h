@@ -5,7 +5,11 @@
 // below can be overridden there.
 #pragma once
 
-#if __has_include("secrets.h")
+#if defined(MADPICO_WEB_BUILD)
+// The web flasher puts the real settings into a flash page at runtime. Never
+// bake local secrets into a firmware image that is handed out to other people.
+#include "secrets.h.example"
+#elif __has_include("secrets.h")
 #include "secrets.h"
 #else
 #warning "src/secrets.h not found - using src/secrets.h.example. Copy it to src/secrets.h and adjust it."

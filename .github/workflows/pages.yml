@@ -1,0 +1,66 @@
+# Builds the clean pico2w-web firmware (no local secrets), patches it into web/
+# and publishes the whole web/ directory to GitHub Pages.
+#
+# Enable Pages once in the repo settings: Settings -> Pages -> Build and deployment
+# -> Source: GitHub Actions. Requires no secrets on the server; WiFi credentials
+# are patched client-side in the browser and never sent to GitHub.
+
+name: GitHub Pages
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Cache PlatformIO toolchains and libraries
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.platformio/packages
+            ~/.platformio/platforms
+            .pio/libdeps
+          key: pio-${{ runner.os }}-${{ hashFiles('platformio.ini') }}
+
+      - name: Install PlatformIO
+        run: pip install platformio
+
+      - name: Build clean web firmware and copy to web/
+        run: python3 tools/build_flash_page.py
+
+      - name: Verify UF2 patcher and firmware image
+        run: node tools/test_web_flasher.js
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: web
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

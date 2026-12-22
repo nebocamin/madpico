@@ -25,6 +25,8 @@ static pages.
 - Automatic WiFi and TCP reconnect, fallback WiFi networks
 - Optional USB networking: the Pico appears as a USB network adapter and uses
   the laptop's connection (handy on a train)
+- Browser flasher that writes WiFi credentials into the firmware before
+  flashing, so recipients only need Chrome/Edge and a USB cable
 - Link limit and idle timeout, so crawlers on public networks can't exhaust
   the RAM
 
@@ -73,6 +75,50 @@ On first boot the node creates its identity and two default pages
 ```
 [rns] Node "madpico" running, address 0123456789abcdef0123456789abcdef
 ```
+
+6. Store the announce stamp (once per node identity):
+   `tools/madpico.py stamp`. Without it, nodes on RNS 1.6.2 or later ignore
+   the node's announces (see [Announce stamp](#announce-stamp-rns-162)).
+
+## Web-Flasher
+
+`web/` contains a static page that flashes a ready-configured firmware from a
+WebUSB-capable browser. WiFi credentials, TCP target and node name are patched
+into a reserved 256-byte flash page of the UF2 before writing, so there is no
+second configuration step.
+
+```sh
+python3 tools/build_flash_page.py   # builds pico2w-web, copies UF2 into web/
+python3 -m http.server --directory web --bind 127.0.0.1 8000
+```
+
+Open `http://localhost:8000` in Chrome or Edge. For other people, upload the
+whole `web/` directory to any HTTPS host (e.g. GitHub Pages). The
+`pico2w-web` build ignores local `src/secrets.h`, so no private credentials
+end up in the distributed image. The settings in flash override the
+build-time values; normal builds without a patched page behave as before.
+
+1. Enter SSID, password, TCP target (host/port) and node name. Leave the TCP
+   host empty to disable the TCP interface. Only 2.4 GHz WiFi is supported.
+2. Put the Pico 2 W into BOOTSEL mode (hold BOOTSEL while plugging in), or use
+   the "Per USB neu starten" button while the old firmware is running.
+3. Click "Firmware flashen", select the `RP2350 Boot` device and wait for the
+   erase/write/verify/reboot steps. The page also offers a configured UF2
+   download for browsers without WebUSB.
+
+Flashing only overwrites the firmware sectors: the node identity and pages in
+LittleFS are kept. Windows and macOS need no driver for the RP2350; on Linux
+the browser may need the usual `60-picotool.rules` udev rule from picotool.
+WebUSB requires HTTPS or localhost.
+
+> The credentials are stored unencrypted in the firmware flash. Anyone with
+> physical USB access can read them back with `picotool` or a WebUSB reader.
+> Use a dedicated network if that matters.
+
+The flasher uses the MIT-licensed
+[pico⚡flash](https://github.com/piersfinlayson/picoflash) PICOBOOT library,
+vendored in `web/vendor/picoflash/`. Test the UF2 patcher with
+`node tools/test_web_flasher.js`.
 
 ## Configuration
 
@@ -204,6 +250,28 @@ rebroadcast. Note that a transport node does not create a *new* path entry
 from a rate-limited announce, so many reboots in a short time (e.g. while
 developing) can make the node unreachable until the penalty expires. Avoid
 pressing `a` repeatedly.
+
+### Announce stamp (RNS 1.6.2+)
+
+Since RNS 1.6.2, nodes drop announces that don't carry a proof-of-work
+stamp. microReticulum doesn't make stamps yet, so madpico takes a shortcut:
+the stamp only depends on the node identity, so it is computed once on a
+PC and stored on the Pico (`/announce_stamp` in LittleFS):
+
+```sh
+tools/madpico.py stamp            # a few seconds on a desktop CPU, all cores
+tools/madpico.py stamp --force    # compute a new one anyway
+```
+
+The Pico checks the stamp at boot (one SHA-256) and appends it to every
+announce, including the ones answering path requests. If Python RNS 1.6.2+
+is installed, the tool also cross-checks the stamp with it. It announces a
+link cost of 0, so clients open links without proof-of-work and the Pico
+doesn't have to check link request stamps. The boot log, `s` and
+`/page/status.mu` show the stamp state.
+
+A new identity (e.g. a wiped flash) needs a new stamp. Path requests sent
+by the Pico itself stay unstamped; as a page server it doesn't need them.
 
 ## Testing
 

@@ -23,6 +23,7 @@
 #include <vector>
 
 #include "config.h"
+#include "AnnounceStamp.h"
 #include "DefaultPages.h"
 #include "Net.h"
 #include "Diagnostics.h"
@@ -31,6 +32,7 @@
 #include "PicoLittleFS.h"
 #include "PicoTCPClientInterface.h"
 #include "PicoUDPInterface.h"
+#include "WebConfig.h"
 
 #if USE_USB_NET
 #include <NCMEthernetlwIP.h>
@@ -72,6 +74,7 @@ static RNS::Identity node_identity({RNS::Type::NONE});
 static RNS::Destination node_destination({RNS::Type::NONE});
 static std::set<std::string> registered_pages;  // request paths, e.g. "/page/index.mu"
 static madpico::Diagnostics diag;
+static madpico::AnnounceStamp announce_stamp;
 
 static uint32_t tcp_seen_connects = 0;
 static uint32_t last_announce_ms = 0;
@@ -81,10 +84,22 @@ static uint32_t requests_served = 0;
 static uint32_t links_total = 0;
 static uint32_t links_closed_idle = 0;
 static uint32_t links_closed_limit = 0;
+static const madpico::WebConfig* web_cfg = nullptr;
 
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
+static const char* node_name() {
+	return (web_cfg && web_cfg->node_name[0]) ? web_cfg->node_name : NODE_NAME;
+}
+
+static const char* tcp_host() {
+	return (web_cfg && web_cfg->tcp_host[0]) ? web_cfg->tcp_host : TCP_TARGET_HOST;
+}
+
+static uint16_t tcp_port() {
+	return (web_cfg && web_cfg->tcp_port) ? web_cfg->tcp_port : TCP_TARGET_PORT;
+}
 static RNS::Bytes msgpack_bin(const uint8_t* data, size_t len) {
 	MsgPack::Packer packer;
 	packer.packBinary(data, len);
@@ -93,12 +108,21 @@ static RNS::Bytes msgpack_bin(const uint8_t* data, size_t len) {
 
 static bool wifi_connect(uint32_t timeout_ms) {
 	if (WiFi.status() == WL_CONNECTED) return true;
-	struct { const char* ssid; const char* pass; } networks[] = WIFI_NETWORKS;
+	struct { const char* ssid; const char* pass; } builtin[] = WIFI_NETWORKS;
+	const auto* networks = builtin;
+	size_t count = sizeof(builtin) / sizeof(builtin[0]);
+	auto web_network = builtin[0];
+	if (web_cfg) {
+		web_network = {web_cfg->ssid, web_cfg->password};
+		networks = &web_network;
+		count = 1;
+	}
 	// Note: WiFi.mode() sets an ESP compatibility flag in arduino-pico which
 	// makes WiFi.begin() return immediately, so we wait ourselves.
 	WiFi.mode(WIFI_STA);
-	WiFi.setHostname(NODE_NAME);
-	for (auto& n : networks) {
+	WiFi.setHostname(node_name());
+	for (size_t i = 0; i < count; ++i) {
+		const auto& n = networks[i];
 		Serial.printf("[wifi] Connecting to \"%s\" ...\n", n.ssid);
 		last_wifi_attempt_ms = millis();
 		WiFi.begin(n.ssid, n.pass);
@@ -195,17 +219,27 @@ static bool sync_clock() {
 // routing data, it just isn't rebroadcast.
 static bool announced = false;  // last_announce_ms is valid
 
+// The node name, followed by the stamp extension if there is a valid stamp
+// (see AnnounceStamp.h). Set as default app_data, so the announces sent in
+// answer to path requests carry it too.
+static void update_announce_data() {
+	RNS::Bytes app_data(node_name());
+	app_data.append(announce_stamp.extension());
+	node_destination.set_default_app_data(app_data);
+}
+
 static void announce() {
 	if (!any_interface_online()) {
 		// Not counted as sent, so we announce right after (re)connecting
 		Serial.println("[rns] Announce postponed, no interface online");
 		return;
 	}
-	node_destination.announce(RNS::Bytes(NODE_NAME));
+	node_destination.announce();
 	last_announce_ms = millis();
 	announced = true;
-	Serial.printf("[rns] Announce sent: %s \"%s\"\n",
-		node_destination.hash().toHex().c_str(), NODE_NAME);
+	Serial.printf("[rns] Announce sent: %s \"%s\"%s\n",
+		node_destination.hash().toHex().c_str(), node_name(),
+		announce_stamp.valid() ? " (stamped)" : " (no stamp, ignored by RNS 1.6.2+)");
 }
 
 // ---------------------------------------------------------------------------
@@ -302,8 +336,10 @@ static RNS::Bytes serve_status_page(const RNS::Bytes& path, const RNS::Bytes& da
 
 	std::string ifaces;
 #if USE_TCP
-	ifaces += "TCP " TCP_TARGET_HOST ":" + std::to_string(TCP_TARGET_PORT)
-		+ (tcp_impl && tcp_impl->connected() ? " (connected)" : " (disconnected)");
+	if (tcp_impl) {
+		ifaces += "TCP " + std::string(tcp_host()) + ":" + std::to_string(tcp_port())
+			+ (tcp_impl->connected() ? " (connected)" : " (disconnected)");
+	}
 #endif
 #if USE_UDP
 	if (!ifaces.empty()) ifaces += ", ";
@@ -312,11 +348,17 @@ static RNS::Bytes serve_status_page(const RNS::Bytes& path, const RNS::Bytes& da
 
 	String uplink = uplink_info(STATUS_SHOW_NETWORK);
 
+	char stamp_info[32] = "none";
+	if (announce_stamp.state() != madpico::AnnounceStamp::State::NONE) {
+		snprintf(stamp_info, sizeof(stamp_info), "%s (%d bits)", announce_stamp.state_text(), announce_stamp.bits());
+	}
+
 	char page[1024];
 	snprintf(page, sizeof(page),
 		">%s status\n"
 		"\n"
 		"`!Address`!    %s\n"
+		"`!Stamp`!      %s\n"
 		"`!Firmware`!   madpico %s\n"
 		"`!Uptime`!     %lud %02lu:%02lu:%02lu\n"
 		"`!Free heap`!  %d / %d bytes\n"
@@ -328,8 +370,9 @@ static RNS::Bytes serve_status_page(const RNS::Bytes& path, const RNS::Bytes& da
 		"`!Requests`!   %lu\n"
 		"\n"
 		"`F00a`_`[Back`:/page/index.mu]`_`f\n",
-		NODE_NAME,
+		node_name(),
 		node_destination.hash().toHex().c_str(),
+		stamp_info,
 		FW_VERSION,
 		(unsigned long)(up / 86400), (unsigned long)(up / 3600 % 24),
 		(unsigned long)(up / 60 % 60), (unsigned long)(up % 60),
@@ -395,16 +438,35 @@ static void ensure_default_pages(bool overwrite = false) {
 
 static madpico::FileTransfer file_transfer(PAGES_DIR, MAX_PAGE_SIZE, register_page, unregister_page);
 
+// '!' command lines: the stamp commands (AnnounceStamp.h), everything else
+// goes to the file transfer protocol
+static void handle_command_line(const std::string& line) {
+	size_t sp = line.find(' ');
+	std::string cmd = line.substr(0, sp);
+	if ((cmd == "stamp" || cmd == "stampinfo") && node_destination) {
+		std::string arg = sp == std::string::npos ? "" : line.substr(sp + 1);
+		if (announce_stamp.handle_command(cmd, arg)) {
+			update_announce_data();
+			Serial.printf("[rns] Announce stamp stored (%d bits)\n", announce_stamp.bits());
+			announce();
+		}
+		Serial.flush();
+		return;
+	}
+	file_transfer.handle_line(line);
+}
+
 // ---------------------------------------------------------------------------
 // Serial console
 //   single characters:  a = announce, s = status, w = WiFi scan,
 //                       c = reconnect WiFi, r = rewrite default pages + reboot
 //   lines starting with '!': file transfer protocol (see FileTransfer.h)
+//                            and announce stamp (see AnnounceStamp.h)
 // ---------------------------------------------------------------------------
 static void print_status() {
 	Serial.printf("Uptime %lus, %s, TCP %s (%lu connects), free heap %d (min %lu), "
 		"links %u active / %u pending (%lu total, %lu idle-closed, %lu limit-closed), "
-		"pages %u, requests %lu, clock %s (rns time %lu)\n",
+		"pages %u, requests %lu, clock %s (rns time %lu), stamp %s\n",
 		(unsigned long)(millis() / 1000),
 		uplink_info(true).c_str(),
 		tcp_impl ? (tcp_impl->connected() ? "connected" : "disconnected") : "off",
@@ -416,7 +478,8 @@ static void print_status() {
 		(unsigned)registered_pages.size(),
 		(unsigned long)requests_served,
 		clock_synced ? "NTP" : "not synced",
-		(unsigned long)RNS::Utilities::OS::time());
+		(unsigned long)RNS::Utilities::OS::time(),
+		announce_stamp.state_text());
 }
 
 static void handle_serial() {
@@ -427,7 +490,7 @@ static void handle_serial() {
 		if (in_line) {
 			if (c == '\n') {
 				in_line = false;
-				file_transfer.handle_line(line);
+				handle_command_line(line);
 				line.clear();
 			}
 			else if (c != '\r' && line.size() < 200) {
@@ -471,6 +534,10 @@ static void handle_serial() {
 // Setup / loop
 // ---------------------------------------------------------------------------
 static void setup_node() {
+	web_cfg = madpico::active_web_config();
+	Serial.println(web_cfg ? "[cfg] Using settings from flash (web flasher)" :
+		"[cfg] Using build-time settings");
+
 	if (!filesystem.init()) {
 		throw std::runtime_error("LittleFS initialisation failed");
 	}
@@ -521,13 +588,18 @@ static void setup_node() {
 	udp_interface.start();
 #endif
 #if USE_TCP
-	tcp_impl = new PicoTCPClientInterface(TCP_TARGET_HOST, TCP_TARGET_PORT);
-	tcp_interface = tcp_impl;
-	RNS::Transport::register_interface(tcp_interface);
-	tcp_interface.start();
-	tcp_seen_connects = tcp_impl->connect_count();
-	Serial.printf("[tcp] Target %s:%u, %s\n", TCP_TARGET_HOST, TCP_TARGET_PORT,
-		tcp_impl->connected() ? "connected" : "not connected yet");
+	if (tcp_host()[0]) {
+		tcp_impl = new PicoTCPClientInterface(tcp_host(), tcp_port());
+		tcp_interface = tcp_impl;
+		RNS::Transport::register_interface(tcp_interface);
+		tcp_interface.start();
+		tcp_seen_connects = tcp_impl->connect_count();
+		Serial.printf("[tcp] Target %s:%u, %s\n", tcp_host(), tcp_port(),
+			tcp_impl->connected() ? "connected" : "not connected yet");
+	}
+	else {
+		Serial.println("[tcp] No target configured, TCP interface disabled");
+	}
 #endif
 
 	reticulum.transport_enabled(false);
@@ -559,6 +631,17 @@ static void setup_node() {
 		APP_NAME, APP_ASPECT);
 	node_destination.set_link_established_callback(link_established);
 
+	announce_stamp.load(node_destination, node_identity, APP_NAME, APP_ASPECT);
+	update_announce_data();
+	if (announce_stamp.valid()) {
+		Serial.printf("[rns] Announce stamp loaded (%d bits)\n", announce_stamp.bits());
+	}
+	else {
+		Serial.printf("[rns] WARNING: %s announce stamp: RNS 1.6.2+ nodes ignore this node's "
+			"announces. Run \"tools/madpico.py stamp\".\n",
+			announce_stamp.state() == madpico::AnnounceStamp::State::NONE ? "no" : "invalid");
+	}
+
 	ensure_default_pages();
 	register_pages(PAGES_DIR, "");
 	node_destination.register_request_handler(
@@ -566,7 +649,7 @@ static void setup_node() {
 	Serial.printf("[page] %u page(s) + %s\n", (unsigned)registered_pages.size(), STATUS_PAGE_PATH);
 
 	Serial.printf("[rns] Node \"%s\" running, address %s\n",
-		NODE_NAME, node_destination.hash().toHex().c_str());
+		node_name(), node_destination.hash().toHex().c_str());
 	tcp_seen_connects = tcp_impl ? tcp_impl->connect_count() : 0;
 	if (any_interface_online()) announce();
 }
