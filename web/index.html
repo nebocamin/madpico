@@ -82,7 +82,7 @@ pre.log { white-space: pre-wrap; word-break: break-word; background: #0f1419; bo
 .mode-switch button { margin: 0; border: 0; padding: .45rem .85rem; border-radius: .35rem; background: transparent; color: var(--dim); font-weight: 600; font-size: .88rem; }
 .mode-switch button:hover:not(.active) { color: var(--fg); border: 0; }
 .mode-switch button.active { background: #29423c; color: #c9f3e8; box-shadow: inset 0 0 0 1px #3a6b5d; }
-body[data-mode="mu"] .template-box { display: none !important; }
+body[data-mode="mu"] .template-box, body[data-mode="gmi"] .template-box { display: none !important; }
 
 /* Focus mode */
 body.focus header .sub, body.focus nav .tab:not([data-view="write"]),
@@ -199,6 +199,7 @@ body.focus .focus-hide, body.focus .template-box { display: none !important; }
             <div class="mode-switch" role="group" aria-label="Eingabemodus">
               <button type="button" id="modeMd" class="active">Markdown</button>
               <button type="button" id="modeMu">Micron</button>
+              <button type="button" id="modeGmi">Gemtext</button>
             </div>
             <div class="grow">
               <label>Seitenname <small>(wird zu <code>/page/&lt;name&gt;.mu</code>)</small>
@@ -226,6 +227,7 @@ body.focus .focus-hide, body.focus .template-box { display: none !important; }
             <button id="downloadMu" class="ghost">Als .mu herunterladen</button>
             <button id="deleteFromPico" class="ghost" disabled>Löschen</button>
             <span style="flex:1"></span>
+            <button id="undoConvert" class="small ghost" style="display:none;" title="Letzte Modus-Umwandlung rückgängig machen">↶ Umwandlung zurück</button>
             <button id="togglePreview" class="small">Vorschau</button>
             <button id="toggleFocus" class="small">Fokus-Modus</button>
           </div>
@@ -254,10 +256,12 @@ Schreib hier in Markdown...
         </div>
 
         <div class="card setup-hint">
-          <h2>Markdown vs. Micron</h2>
-          <p><strong>Markdown-Modus:</strong> Beim Speichern wird dein Text lokal nach Micron (<code>.mu</code>) konvertiert und per USB-Serial (<code>!put</code>) auf den Pico geladen.</p>
-          <p><strong>Micron-Modus:</strong> Genau das, was im Editor steht, wird <em>unverändert</em> (1:1, ohne Escapen oder Konvertieren) auf den Pico geschrieben. Ideal für bestehende <code>.mu</code>-Seiten und direktes Micron-Markup.</p>
-          <p class="hint">„Vom Pico laden“ schaltet automatisch auf Micron, damit vorhandener Micron-Code nicht zerstört wird. Entwürfe werden pro Modus getrennt im Browser gespeichert.</p>
+          <h2>Drei Modi – umschalten wandelt den Text um</h2>
+          <p>Ein Klick auf <strong>Markdown</strong>, <strong>Micron</strong> oder <strong>Gemtext</strong> konvertiert den aktuellen Editor-Text in das gewählte Format, sodass du direkt weiter tippen kannst. Bei Bedarf macht „↶ Umwandlung zurück“ den Wechsel rückgängig.</p>
+          <p><strong>Markdown:</strong> <code>#</code>, <code>**fett**</code>, <code>[Link](ziel.mu)</code>, Listen und Code-Blöcke → beim Speichern nach Micron (<code>.mu</code>) umgewandelt und per USB-Serial (<code>!put</code>) auf den Pico geladen.</p>
+          <p><strong>Gemtext</strong> (Gemini): <code>#</code>, <code>* Liste</code>, <code>=&gt; ziel.gmi Label</code>, <code>```</code> → ebenfalls beim Speichern nach Micron umgewandelt; lokale <code>.gmi</code>-Links werden zu <code>:/page/*.mu</code>.</p>
+          <p><strong>Micron:</strong> Genau das, was im Editor steht, wird <em>unverändert</em> (1:1, ohne Escapen oder Konvertieren) auf den Pico geschrieben. Ideal für bestehende <code>.mu</code>-Seiten und direktes Micron-Markup.</p>
+          <p class="hint">„Vom Pico laden“ schaltet automatisch auf Micron, damit vorhandener Micron-Code nicht zerstört wird. Entwürfe werden pro Modus getrennt im Browser gespeichert; die Konvertierung läuft komplett lokal.</p>
         </div>
       </div>
     </div>
@@ -266,6 +270,7 @@ Schreib hier in Markdown...
 
 <script src="uf2.js"></script>
 <script src="md2mu.js"></script>
+<script src="textconv.js"></script>
 <script type="module">
 import { Picoboot, Target } from './vendor/picoflash/index.js';
 
@@ -637,16 +642,20 @@ function normName(input) {
   return name;
 }
 
-let mode = 'md'; // 'md' = Markdown -> Micron, 'mu' = Micron 1:1
+const MODES = ['md', 'mu', 'gmi'];
+const MODE_LABEL = { md: 'Markdown', mu: 'Micron', gmi: 'Gemtext' };
+let mode = 'md'; // 'md' = Markdown, 'gmi' = Gemtext, 'mu' = Micron (1:1)
+let undoConvert = null; // snapshot of the last mode switch with text conversion
 
 function draftKey(name) { return 'madpico.draft.' + name; }
+function normMode(m) { return MODES.includes(m) ? m : 'md'; }
 function loadDraft(name) {
   const raw = localStorage.getItem(draftKey(name));
   if (!raw) return null;
   try {
     const obj = JSON.parse(raw);
     if (obj && typeof obj.text === 'string') {
-      return { mode: obj.mode === 'mu' ? 'mu' : 'md', text: obj.text };
+      return { mode: normMode(obj.mode), text: obj.text };
     }
   } catch {}
   return { mode: 'md', text: raw }; // older plain-text drafts
@@ -660,20 +669,48 @@ function currentMicron() {
   const text = currentText();
   // Micron mode: verbatim, no escaping, no conversion of any kind.
   if (mode === 'mu') return text;
-  return Md2Mu.convert(text, { pagePrefix: ':/page/' });
+  return TextConv.convert(mode, 'mu', text, { pagePrefix: ':/page/' });
 }
 
-function setMode(next, announce = true) {
-  mode = next === 'mu' ? 'mu' : 'md';
+function setMode(next, opts = {}) {
+  const convert = opts.convert !== false;
+  const announce = opts.announce !== false;
+  next = normMode(next);
+  const prev = mode;
+  let converted = false;
+
+  if (convert && prev !== next) {
+    const text = currentText();
+    const changed = text.trim() !== '';
+    const out = changed ? TextConv.convert(prev, next, text, { pagePrefix: ':/page/' }) : text;
+    if (out !== text) {
+      undoConvert = { mode: prev, text: text };
+      $('mdInput').value = out;
+      converted = true;
+    }
+  }
+
+  mode = next;
   document.body.dataset.mode = mode;
   $('modeMd').classList.toggle('active', mode === 'md');
   $('modeMu').classList.toggle('active', mode === 'mu');
+  $('modeGmi').classList.toggle('active', mode === 'gmi');
+  $('undoConvert').style.display = undoConvert ? '' : 'none';
   localStorage.setItem('madpico.mode', mode);
   updatePreview();
   if (announce) {
-    setStatus(mode === 'mu'
-      ? 'Micron-Modus: der Text wird 1:1 (ohne Konvertierung, ohne Escapen) auf den Pico geschrieben.'
-      : 'Markdown-Modus: beim Speichern wird Markdown nach Micron (.mu) konvertiert.');
+    if (converted) {
+      setStatus(MODE_LABEL[prev] + ' → ' + MODE_LABEL[next] +
+        ': Text umgewandelt, kann jetzt im neuen Format weiterbearbeitet werden.');
+    } else {
+      setStatus(MODE_LABEL[mode] + '-Modus: ' + (
+        mode === 'mu'
+          ? 'der Text wird 1:1 (ohne Konvertierung, ohne Escapen) auf den Pico geschrieben.'
+          : mode === 'gmi'
+            ? 'beim Speichern wird Gemtext nach Micron (.mu) umgewandelt.'
+            : 'beim Speichern wird Markdown nach Micron (.mu) umgewandelt.'
+      ));
+    }
   }
 }
 
@@ -681,14 +718,15 @@ function updatePreview() {
   const text = currentText();
   const out = currentMicron();
   $('micronOut').value = out;
-  const isMu = mode === 'mu';
-  $('editorLabel').childNodes[0].textContent = isMu ? 'Micron ' : 'Markdown ';
+  $('editorLabel').childNodes[0].textContent = MODE_LABEL[mode] + ' ';
   $('mdMeta').textContent = text.length + ' Zeichen';
-  $('charMeta').textContent = (isMu ? 'Micron 1:1' : 'Markdown → Micron') +
+  $('charMeta').textContent = (mode === 'mu' ? 'Micron 1:1' : MODE_LABEL[mode] + ' → Micron') +
     ' · Eingabe: ' + text.length + ' Zeichen · Upload: ' + new TextEncoder().encode(out).length + ' Bytes';
-  $('mdInput').placeholder = isMu
+  $('mdInput').placeholder = mode === 'mu'
     ? '>Meine Seite\n\nMicron direkt schreiben – wird 1:1 auf den Pico übernommen.\n\n`[Mehr`:/page/other.mu]'
-    : '# Meine Seite\n\nSchreib hier in Markdown...\n\n- Wird beim Speichern nach Micron (.mu) konvertiert\n- Und direkt per USB auf den Pico hochgeladen';
+    : mode === 'gmi'
+      ? '# Meine Seite\n\nGemtext (Gemini) schreiben...\n\n* Listenpunkt\n=> 02-weiter.gmi Weiterlesen\n\nWird beim Speichern nach Micron (.mu) umgewandelt'
+      : '# Meine Seite\n\nSchreib hier in Markdown...\n\n- Wird beim Speichern nach Micron (.mu) konvertiert\n- Und direkt per USB auf den Pico hochgeladen';
 }
 
 function renderFileList() {
@@ -770,10 +808,10 @@ async function selectRemote(path) {
   renderFileList();
   const draft = loadDraft(path);
   if (draft) {
-    setMode(draft.mode, false);
+    setMode(draft.mode, { convert: false, announce: false });
     $('mdInput').value = draft.text;
     updatePreview();
-    setStatus('Lokaler Entwurf für ' + path + ' geladen (' + (draft.mode === 'mu' ? 'Micron 1:1' : 'Markdown') + ').');
+    setStatus('Lokaler Entwurf für ' + path + ' geladen (' + MODE_LABEL[draft.mode] + ').');
   } else {
     setStatus(path + ' ausgewählt. „Vom Pico laden“ holt die .mu-Datei im Micron-Modus.');
   }
@@ -791,7 +829,7 @@ async function loadFromPico() {
     selectedRemote = name;
     $('pageName').value = name;
     // Loaded content is Micron source from the node: switch to 1:1 mode so nothing is escaped.
-    setMode('mu', false);
+    setMode('mu', { convert: false, announce: false });
     saveDraft(name, text);
     updatePreview();
     renderFileList();
@@ -819,7 +857,7 @@ async function saveAndSync() {
   }
   try {
     busy = true; setConn(true, $('connPill').textContent);
-    setStatus((mode === 'mu' ? 'Lade /page/' : 'Konvertiere Markdown → Micron und lade /page/') + name + ' hoch ...');
+    setStatus((mode === 'mu' ? 'Lade /page/' : 'Konvertiere ' + MODE_LABEL[mode] + ' → Micron und lade /page/') + name + ' hoch ...');
     saveDraft(name, text);
     await pico.put(name, bytes);
     selectedRemote = name;
@@ -827,7 +865,7 @@ async function saveAndSync() {
     updatePreview();
     await refreshPages();
     setStatus('Gespeichert & gesynct: /page/' + name + ' (' + bytes.length + ' Bytes, ' +
-      (mode === 'mu' ? 'Micron 1:1' : 'aus Markdown konvertiert') + ').');
+      (mode === 'mu' ? 'Micron 1:1' : 'aus ' + MODE_LABEL[mode] + ' konvertiert') + ').');
   } catch (e) {
     setStatus('Sync fehlgeschlagen: ' + e.message, true);
   } finally {
@@ -854,6 +892,8 @@ async function deleteFromPico() {
 
 function newPage() {
   selectedRemote = null;
+  undoConvert = null;
+  $('undoConvert').style.display = 'none';
   $('pageName').value = '';
   $('mdInput').value = '';
   updatePreview();
@@ -936,6 +976,16 @@ Kurzer Text hier.
 
 $('modeMd').addEventListener('click', () => setMode('md'));
 $('modeMu').addEventListener('click', () => setMode('mu'));
+$('modeGmi').addEventListener('click', () => setMode('gmi'));
+$('undoConvert').addEventListener('click', () => {
+  if (!undoConvert) return;
+  const snap = undoConvert;
+  undoConvert = null;
+  setMode(snap.mode, { convert: false, announce: false });
+  $('mdInput').value = snap.text;
+  updatePreview();
+  setStatus('Umwandlung rückgängig gemacht: zurück zu ' + MODE_LABEL[snap.mode] + '.');
+});
 $('applyTemplate').addEventListener('click', () => {
   if (mode !== 'md') { setMode('md'); }
   const t = templates[$('templateSelect').value] || '';
@@ -950,6 +1000,7 @@ $('applyTemplate').addEventListener('click', () => {
 /* autosave local draft */
 let saveTimer = null;
 $('mdInput').addEventListener('input', () => {
+  if (undoConvert) { undoConvert = null; $('undoConvert').style.display = 'none'; }
   updatePreview();
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
@@ -984,7 +1035,7 @@ document.addEventListener('keydown', (e) => {
   if (state.name) $('pageName').value = state.name;
   $('mdInput').value = state.text != null ? state.text : templates.note;
   const savedMode = localStorage.getItem('madpico.mode');
-  setMode(savedMode === 'mu' || state.mode === 'mu' ? 'mu' : 'md', false);
+  setMode(normMode(savedMode || state.mode), { convert: false, announce: false });
   if (localStorage.getItem('madpico.focus') === '1') setFocus(true);
   setConn(false);
   renderFileList();

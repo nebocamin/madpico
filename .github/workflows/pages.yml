@@ -47,7 +47,9 @@ jobs:
         run: python3 tools/build_flash_page.py
 
       - name: Verify UF2 patcher and firmware image
-        run: node tools/test_web_flasher.js
+        run: |
+          node tools/test_web_flasher.js
+          node tools/test_textconv.mjs
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3

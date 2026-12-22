@@ -8,11 +8,9 @@
 		return String(text).replace(/\\/g, '\\\\').replace(/`/g, '\\`');
 	}
 
-	function escLine(text) {
-		if (text.length > 0 && '#><-'.indexOf(text[0]) !== -1) {
-			return '\\' + text[0] + esc(text.slice(1));
-		}
-		return esc(text);
+	function escChar(ch, atLineStart) {
+		if (atLineStart && '#><-'.indexOf(ch) !== -1) return '\\' + ch;
+		return esc(ch);
 	}
 
 	function linkLabel(text) {
@@ -40,7 +38,7 @@
 		return (pagePrefix || ':/page/') + base;
 	}
 
-	function renderInline(text, pagePrefix) {
+	function renderInline(text, pagePrefix, atLineStart) {
 		let out = '';
 		let i = 0;
 		while (i < text.length) {
@@ -90,8 +88,8 @@
 				i = italic.end;
 				continue;
 			}
-			// plain char
-			out += esc(text[i]);
+			// plain char (escape only literal input, never generated Micron markup)
+			out += escChar(text[i], atLineStart && i === 0);
 			i++;
 		}
 		return out;
@@ -220,7 +218,7 @@
 
 			// normal paragraph line
 			inList = false;
-			out.push(escLine(renderInline(line, pagePrefix)));
+			out.push(renderInline(line, pagePrefix, true));
 		}
 
 		if (inCode) out.push('`=');

@@ -30,8 +30,8 @@ static pages.
 - Optional USB networking: the Pico appears as a USB network adapter and uses
   the laptop's connection (handy on a train)
 - Browser setup & writing app: writes WiFi credentials into the firmware
-  before flashing, then edits Markdown/Micron pages and syncs them over USB,
-  so recipients only need Chrome/Edge and a USB cable
+  before flashing, then edits pages in Markdown, Gemtext or Micron and syncs
+  them over USB, so recipients only need Chrome/Edge and a USB cable
 - Link limit and idle timeout, so crawlers on public networks can't exhaust
   the RAM
 
@@ -134,16 +134,23 @@ WebUSB requires HTTPS or localhost.
 > physical USB access can read them back with `picotool` or a WebUSB reader.
 > Use a dedicated network if that matters.
 
-### Writing pages: Markdown vs. Micron
+### Writing pages: Markdown, Gemtext and Micron
 
-The editor has a **Markdown | Micron** switch:
+The editor has a **Markdown | Micron | Gemtext** switch. Clicking a mode
+**converts the current editor text into that format** (`web/textconv.js`, e.g.
+`>Heading` ↔ `# Heading`, `` `[Label`:/page/x.mu] `` ↔ `[Label](x.md)` ↔
+`=> x.gmi Label`, ` • item` ↔ `- item` ↔ `* item`), so you can keep typing in
+whichever syntax you prefer. „↶ Umwandlung zurück“ undoes the last switch.
 
-- **Markdown**: converts the text to Micron (`.mu`) on save via
-  `web/md2mu.js` (headings, bold/italic, inline code, lists, quotes, code
-  blocks, links; local `.md` links become `:/page/*.mu`).
-- **Micron**: uploads the editor text **verbatim (1:1)** — no escaping, no
-  conversion, no added newline. Use it for existing `.mu` pages or hand-written
-  Micron markup.
+On save, every mode uploads Micron (`.mu`) to the Pico:
+
+- **Markdown**: converted via `web/md2mu.js` (headings, bold/italic, inline
+  code, lists, quotes, code blocks, links; local `.md` links become
+  `:/page/*.mu`).
+- **Gemtext** (Gemini): converted via `web/textconv.js`, mirroring
+  `backup/gmi2mu.py` (`=> 01-foo.gmi` becomes `` `[...`:/page/01-foo.mu] ``).
+- **Micron**: uploaded **verbatim (1:1)** — no escaping, no conversion, no
+  added newline. Use it for existing `.mu` pages or hand-written Micron markup.
 
 "Vom Pico laden" downloads a `.mu` file and automatically switches to Micron
 mode so existing Micron code is not mangled. Per-page drafts are kept in
