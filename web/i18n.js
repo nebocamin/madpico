@@ -4,7 +4,12 @@
 	'use strict';
 
 	const GITHUB = 'https://github.com/nebocamin/madpico';
+	const EXPLAINED = 'https://github.com/nebocamin/reticulum-explained';
 	const ext = (href, label) => '<a href="' + href + '" target="_blank" rel="noopener">' + label + '</a>';
+	const list = (cls, items) => '<ul class="' + cls + '">' + items.map((i) => '<li>' + i + '</li>').join('') + '</ul>';
+	const glossary = (entries) => '<dl class="gloss">' + entries.map(([term, text]) => '<dt>' + term + '</dt><dd>' + text + '</dd>').join('') + '</dl>';
+	const cake = (layers) => '<div class="cake">' + layers.map(([name, sub], i) =>
+		'<div class="l' + (i + 1) + '"><strong>' + name + '</strong><small>' + sub + '</small></div>').join('') + '</div>';
 
 	const dict = {
 		de: {
@@ -49,6 +54,9 @@
 			step2Sub: 'Darüber ist dein Node für alle anderen erreichbar.',
 			step2Intro: 'Dein Pico verbindet sich übers Internet mit einem anderen Reticulum-Knoten. Solche <strong>Einstiegspunkte</strong> betreiben Freiwillige auf der ganzen Welt. Such dir einen aus – am besten einen in deiner Nähe, damit das Netz dezentral bleibt:',
 			step2Pick: 'Nimm einen Eintrag vom Typ <strong>TCP</strong> oder <strong>Backbone</strong> und übertrag Adresse und Port. Tipp: Du kannst die dort kopierte Konfiguration einfach ins Adressfeld einfügen – Adresse und Port werden automatisch übernommen.',
+			moreEntry: 'Was ist ein Einstiegspunkt? →',
+			moreStamp: 'Was ist das? →',
+			whatIsThis: 'Was ist das?',
 			hostLabel: 'Adresse',
 			hostPlaceholder: 'z. B. rns.example.org oder 192.168.1.10',
 			portLabel: 'Port',
@@ -271,17 +279,60 @@
 
 			helpTitle: 'Hilfe & Hintergrund',
 			helpIntro: 'Alles Wichtige zu Reticulum, NomadNet und deinem Pico – in einfachen Worten.',
-			faqWhatTitle: 'Was ist Reticulum – und was macht mein Pico dabei?',
-			faqWhatBody: '<p><strong>Reticulum</strong> ist ein freies, verschlüsseltes Netzwerk, das ohne zentrale Server auskommt. Es läuft über das Internet und WLAN, aber auch über Funk (zum Beispiel LoRa) – und verbindet Geräte direkt miteinander.</p>' +
-				'<p>Jede Adresse ist ein kryptografischer Schlüssel: Niemand muss dich freischalten, und niemand kann dir deine Adresse wegnehmen. Verbindungen sind Ende-zu-Ende verschlüsselt.</p>' +
-				'<p>Dein Pico wird darin ein <strong>Node</strong>: ein kleiner Server, der deine Seiten anbietet und sich regelmäßig im Netz bekannt macht. Gelesen werden die Seiten mit <strong>NomadNet</strong> – ein bisschen wie Webseiten, nur ohne Werbung, Tracking und Großkonzerne.</p>' +
-				'<p>Mehr erfährst du auf ' + ext('https://reticulum.network/', 'reticulum.network') + '.</p>',
+			explainTitle: 'Reticulum, kurz erklärt',
+			explainLead: 'Stell dir ein Netz vor, das keinen Internetanbieter braucht, keine Server, keine Konten und keine Telefonnummer. Es läuft über Funk, WLAN, Kabel und das Internet, alles gleichzeitig, und verschlüsselt von sich aus alles. Das ist <strong>Reticulum</strong> – und dein Pico wird ein kleiner Teil davon.',
+			explainBreath: '<strong>Die Idee in einem Atemzug:</strong> Jedes Gerät denkt sich seine Adresse selbst aus, aus einem Schlüssel. Um gefunden zu werden, ruft es „Hier bin ich!“ (ein <em>Announce</em>). Jeder Helfer unterwegs merkt sich, <em>aus welcher Richtung</em> der Ruf kam. Nachrichten folgen dann einfach den Rufen zurück, Schritt für Schritt, versiegelt, sodass nur der Empfänger sie öffnen kann.',
+			explainKeyTitle: 'Du bist dein Schlüssel',
+			explainKeyBody: 'Im Internet bekommst du eine Adresse zugeteilt: dein Anbieter gibt dir eine IP, eine Firma gibt dir eine E-Mail-Adresse oder ein Konto. In Reticulum <strong>teilt niemand etwas zu</strong>. Dein Gerät würfelt ein Schlüsselpaar, und deine Adresse ist einfach ein Fingerabdruck des öffentlichen Schlüssels. Genau das macht dein Pico beim ersten Start – seine Adresse siehst du unter „Seiten schreiben“.',
+			explainShoutTitle: 'Rufen, hören, merken',
+			explainShoutBody: 'Es gibt keine Karte des Netzes und kein zentrales Telefonbuch. Stattdessen schickt ein Ziel einen <strong>Announce</strong>: „Das ist meine Adresse, hier mein öffentlicher Schlüssel, von mir unterschrieben.“ Helfer (<em>Transport-Knoten</em>) geben ihn weiter und notieren sich nur, <strong>von welchem Nachbarn</strong> sie ihn gehört haben und <strong>wie viele Hops</strong> entfernt das Ziel ist. Dein Pico ruft so regelmäßig über seinen Einstiegspunkt.',
+			explainEnvTitle: 'Versiegelte Umschläge ohne Absender',
+			explainEnvBody: 'Reticulum-Pakete tragen <strong>keine Absenderadresse</strong>. Wer etwas geschickt hat, steckt im verschlüsselten Teil, und nur der Empfänger kann ihn auspacken. Relais sehen einen Ziel-Hash und Rauschen. Für längere Gespräche, etwa eine Seite von madpico laden, baut Reticulum einen <strong>Link</strong>: drei Pakete, zusammen 297 Bytes, jedes Mal mit frischen Schlüsseln.',
+			explainSlowTitle: 'Langsam ist okay',
+			explainSlowBody: 'Die meisten Netze brechen zusammen, wenn die Leitung langsam wird. Reticulum ist dafür gebaut: Es funktioniert noch bei <strong>5 Bit pro Sekunde</strong>, dem Tempo von jemandem, der Morsezeichen tippt. Ein Paket ist höchstens 500 Bytes groß, und Announces dürfen höchstens 2 % der Kapazität einer Leitung nutzen.',
+			explainSpecialTitle: 'Und was ist daran besonders?',
+			explainSpecial: list('special', [
+				'<strong>Keine Server, keine Konten.</strong> Niemand muss dir erlauben mitzumachen. Deine Adresse erzeugst du selbst, in einer Millisekunde.',
+				'<strong>Adresse = Schlüssel.</strong> Adressen lassen sich nicht fälschen oder wegnehmen. Ob eine Nachricht wirklich von jemandem kommt, prüft Mathe, nicht Vertrauen.',
+				'<strong>Jedes Medium, gemischt.</strong> LoRa-Funk, Packet Radio, WLAN, Ethernet, serielle Kabel, TCP und UDP übers Internet, I2P. Alles in einem Netz, gleichzeitig.',
+				'<strong>Von Haus aus verschlüsselt.</strong> Alles an ein Ziel ist Ende-zu-Ende verschlüsselt. Pakete haben kein Absenderfeld. Nur ausdrücklich öffentliche Rundrufe sind unverschlüsselt.',
+				'<strong>Findet selbst den Weg.</strong> Announces und Nächster-Schritt-Tabellen, bis zu 128 Hops. Kein Routing einrichten, keine zentrale Karte, und es heilt sich, wenn Leitungen reißen.',
+				'<strong>Geduldig.</strong> Läuft bis hinunter zu 5 Bit/s mit langen Verzögerungen. Propagation-Knoten heben Nachrichten für Freunde auf, die gerade offline sind.',
+				'<strong>Kein Internet nötig.</strong> Geräte im selben WLAN finden sich von allein, ohne Einrichtung. Stromausfall beim Anbieter? Deine Straße chattet weiter.',
+				'<strong>Winzig.</strong> Läuft auf Laptops, Telefonen, einem Raspberry Pi und sogar auf einem Mikrocontroller mit 520 KB RAM – so wie dein Pico.'
+			]),
+			explainCakeTitle: 'Wo madpico sitzt',
+			explainCakeIntro: 'Reticulum ist wie eine Schichttorte. Unten werden Bits über das transportiert, was gerade da ist, in der Mitte werden Wege gefunden und verschlüsselt, und oben sitzen die Apps:',
+			explainCake: cake([
+				['madpico', 'deine Seiten auf dem Pico'],
+				['NomadNet', 'Seiten in Micron'],
+				['Reticulum', 'Identitäten, Announces, Pfade, Links, Verschlüsselung'],
+				['WLAN · TCP', 'beim Pico; sonst auch LoRa, Serial, Packet Radio, I2P']
+			]),
+			explainTryTitle: 'Selbst ausprobieren',
+			explainTryText: 'In der interaktiven Erklärung würfelst du eine Identität, lässt Knoten rufen, schneidest Leitungen durch und siehst, wie sich das Netz selbst heilt. madpico spielt sogar mit: Schick ihm eine Seitenanfrage für /page/index.mu.',
+			tryExplainerBtn: 'Interaktive Erklärung öffnen',
+			tryGameBtn: 'Das Reticulum-Spiel spielen',
+			explainCredit: 'Diese Erklärung stammt aus ' + ext(EXPLAINED, '„Reticulum, erklärt mit Punkten und Strichen“') + '. Reticulum stammt von Mark Qvist.',
+			glossaryTitle: 'Kleines Glossar',
+			glossaryBody: glossary([
+				['Identität', 'Ein Schlüsselpaar (X25519 zum Verschlüsseln, Ed25519 zum Unterschreiben). Die öffentliche Hälfte wird geteilt, die geheime verlässt nie dein Gerät.'],
+				['Ziel (Destination)', 'Etwas, an das man senden kann: eine Identität plus App-Name, gehasht zu einer 16-Byte-Adresse. Dein Pico ist ein Ziel vom Typ <code>nomadnetwork.node</code>.'],
+				['Announce', 'Ein unterschriebenes „Hier bin ich“ mit Adresse und öffentlichem Schlüssel. Es verbreitet sich im Netz und hinterlässt Wegweiser.'],
+				['Announce-Stamp', 'Ein kleiner Rechennachweis, den Reticulum seit Version 1.6.2 bei jedem Announce verlangt. Diese Seite berechnet ihn für deinen Pico.'],
+				['Transport-Knoten', 'Ein Gerät, das Announces und Pakete für andere weiterreicht. Jeder kann einen betreiben, z. B. <code>rnsd</code> auf einem Raspberry Pi. Dein Einstiegspunkt ist so ein Knoten.'],
+				['Link', 'Ein verschlüsselter Kanal zwischen zwei Zielen mit frischen Schlüsseln, aufgebaut mit drei Paketen (297 Bytes). Jeder Seitenaufruf bei deinem Pico läuft über einen Link.'],
+				['NomadNet &amp; Micron', 'Webartige Seiten innerhalb von Reticulum, geschrieben in der kleinen Auszeichnungssprache Micron. madpico und kulupulipu liefern sie aus, NomadNet, MeshChat und Retchat zeigen sie an.'],
+				['LXMF', 'Das Nachrichtenformat über Reticulum, genutzt von Retchat, Driftline, Sideband, Columba, MeshChat und anderen, damit sich alle untereinander verstehen.'],
+				['Propagation-Knoten', 'Ein Briefkasten im Mesh: Er hebt verschlüsselte LXMF-Nachrichten auf, bis der Empfänger online kommt und sie abholt.'],
+				['RNode', 'Ein offenes LoRa-Funkgerät, das günstige Hardware zu einer Reticulum-Schnittstelle mit Kilometern Reichweite macht.']
+			]),
 			faqSeeTitle: 'Wie sehe ich meine Seite?',
-			faqSeeBody1: '<p>Du brauchst ein Programm für Reticulum, das Seiten anzeigen kann – zum Beispiel <strong>NomadNet</strong> (im Terminal; installieren mit <code>pipx install nomadnet</code> oder <code>pip install nomadnet</code>, starten mit <code>nomadnet</code>) oder <strong>Reticulum MeshChat</strong> (mit Fenster).</p>' +
+			faqSeeBody1: '<p>Du brauchst ein Programm für Reticulum, das Seiten anzeigen kann – zum Beispiel <strong>NomadNet</strong> (im Terminal; installieren mit <code>pipx install nomadnet</code> oder <code>pip install nomadnet</code>, starten mit <code>nomadnet</code>), <strong>Reticulum MeshChat</strong> (mit Fenster) oder ' + ext('https://github.com/nebocamin/retchat', 'Retchat') + ' (Linux-Desktop und -Telefone).</p>' +
 				'<p>Damit dein Computer den Pico findet, braucht auch er eine Verbindung ins Netz. Am einfachsten nimmst du denselben Einstiegspunkt wie dein Pico: Füg diese Zeilen in <code>~/.reticulum/config</code> unter <code>[interfaces]</code> ein (die Werte stammen aus Schritt 2):</p>',
 			faqSeeBody2: '<p>Nach ein paar Minuten taucht dein Node unter seinem Namen in NomadNet bei den Ankündigungen (<em>Announces</em>) im Bereich „Network“ auf. Wähl ihn aus, um deine Startseite zu öffnen. Die Adresse deines Nodes siehst du auch unter „Seiten schreiben“, sobald der Pico verbunden ist.</p>',
 			faqEntryTitle: 'Was ist ein Einstiegspunkt?',
-			faqEntryBody: '<p>Dein Pico hat WLAN, aber kein eigenes Funkgerät. Deshalb verbindet er sich über das Internet (per TCP) mit einem anderen Reticulum-Knoten – dem <strong>Einstiegspunkt</strong>. Darüber ist er für das ganze Netz erreichbar.</p>' +
+			faqEntryBody: '<p>Dein Pico hat WLAN, aber kein eigenes Funkgerät. Deshalb verbindet er sich über das Internet (per TCP) mit einem anderen Reticulum-Knoten – dem <strong>Einstiegspunkt</strong>. Darüber ist er für das ganze Netz erreichbar. Technisch ist das ein <em>Transport-Knoten</em>: ein Gerät, das Announces und Pakete für andere weiterreicht.</p>' +
 				'<p>Öffentliche Einstiegspunkte findest du auf ' + ext('https://directory.rns.recipes/', 'directory.rns.recipes') + ' und ' + ext('https://rmap.world/', 'rmap.world') + '. Nimm am besten einen in deiner Nähe: Wenn alle denselben bekannten Knoten nutzen, wird das Netz anfällig.</p>' +
 				'<p>Noch besser ist ein eigener Einstiegspunkt, zum Beispiel ein Raspberry Pi oder ein alter Rechner mit Reticulum (rnsd) bei dir zu Hause. Wie du den Pico damit verbindest, steht in Schritt 2 unter „Ich habe meinen eigenen Reticulum-Rechner“.</p>',
 			faqWifiTitle: 'Warum nur 2,4-GHz-WLAN?',
@@ -293,7 +344,7 @@
 			faqPrivacyTitle: 'Sind meine Daten sicher?',
 			faqPrivacyBody: '<ul><li>Diese Seite läuft komplett in deinem Browser. WLAN-Daten und Texte werden nirgendwohin hochgeladen.</li>' +
 				'<li>Das WLAN-Passwort liegt unverschlüsselt auf dem Pico. Wer ihn in die Hand bekommt, kann es auslesen – im Zweifel nimm ein eigenes Gäste-WLAN.</li>' +
-				'<li>Deine Seiten sind öffentlich: Jeder im Reticulum-Netz kann sie lesen.</li>' +
+				'<li>Deine Seiten sind öffentlich: Jeder im Reticulum-Netz kann sie lesen. Unterwegs sehen Relais aber nur einen Ziel-Hash und Rauschen, denn jeder Seitenaufruf läuft über einen Link mit frischen Schlüsseln.</li>' +
 				'<li>Der geheime Schlüssel deines Nodes entsteht auf dem Pico und wird nicht übertragen.</li></ul>',
 			faqTroubleTitle: 'Der Browser findet meinen Pico nicht',
 			faqTroubleBody1: '<ul><li><strong>Chrome oder Edge benutzen</strong> – Firefox und Safari können nicht mit USB-Geräten sprechen.</li>' +
@@ -357,6 +408,9 @@
 			step2Sub: 'This is how everyone else reaches your node.',
 			step2Intro: 'Your Pico connects to another Reticulum node over the internet. Volunteers around the world run such <strong>entry points</strong>. Pick one – ideally one near you, which keeps the network decentralised:',
 			step2Pick: 'Choose an entry of type <strong>TCP</strong> or <strong>Backbone</strong> and copy its address and port. Tip: you can simply paste the configuration copied there into the address field – address and port are filled in automatically.',
+			moreEntry: 'What is an entry point? →',
+			moreStamp: 'What’s that? →',
+			whatIsThis: 'What’s this?',
 			hostLabel: 'Address',
 			hostPlaceholder: 'e.g. rns.example.org or 192.168.1.10',
 			portLabel: 'Port',
@@ -579,17 +633,60 @@
 
 			helpTitle: 'Help & background',
 			helpIntro: 'Everything important about Reticulum, NomadNet and your Pico – in plain words.',
-			faqWhatTitle: 'What is Reticulum – and what does my Pico do in it?',
-			faqWhatBody: '<p><strong>Reticulum</strong> is a free, encrypted network that works without central servers. It runs over the internet and WiFi, but also over radio (like LoRa) – and connects devices directly with each other.</p>' +
-				'<p>Every address is a cryptographic key: nobody has to approve you, and nobody can take your address away. Connections are end-to-end encrypted.</p>' +
-				'<p>Your Pico becomes a <strong>node</strong> in it: a small server that offers your pages and regularly makes itself known in the network. People read the pages with <strong>NomadNet</strong> – a bit like websites, just without ads, tracking or big tech.</p>' +
-				'<p>Learn more at ' + ext('https://reticulum.network/', 'reticulum.network') + '.</p>',
+			explainTitle: 'Reticulum in a nutshell',
+			explainLead: 'Imagine a network that needs no internet provider, no servers, no accounts and no phone number. It runs over radio, Wi-Fi, cables and the internet, all at once, and it encrypts everything by default. That’s <strong>Reticulum</strong> – and your Pico becomes a small part of it.',
+			explainBreath: '<strong>The idea in one breath:</strong> every device makes up its own address from a key. To be found, it shouts “here I am!” (an <em>announce</em>). Every helper on the way remembers <em>from which direction</em> the shout came. Messages then simply follow the shouts back, step by step, sealed so that only the recipient can open them.',
+			explainKeyTitle: 'You are your key',
+			explainKeyBody: 'On the internet, someone hands you an address: your provider gives you an IP, a company gives you an e-mail address or an account. In Reticulum <strong>nobody hands out anything</strong>. Your device rolls a pair of keys, and your address is simply a fingerprint of the public key. That’s exactly what your Pico does on its first start – you’ll see its address under “Write pages”.',
+			explainShoutTitle: 'Shout, listen, remember',
+			explainShoutBody: 'There is no map of the network and no central phone book. Instead, a destination sends an <strong>announce</strong>: “This is my address, here’s my public key, signed by me.” Helpers (<em>transport nodes</em>) pass it on and each one notes down just two things: <strong>which neighbour</strong> they heard it from, and <strong>how many hops</strong> away it is. Your Pico shouts like this regularly through its entry point.',
+			explainEnvTitle: 'Sealed envelopes without a sender',
+			explainEnvBody: 'Reticulum packets carry <strong>no sender address</strong>. Who sent something is tucked inside the encrypted part, and only the recipient can unpack it. Relays see a destination hash and noise. For longer conversations, such as loading a page from madpico, Reticulum builds a <strong>link</strong>: three packets, 297 bytes in total, with fresh keys every time.',
+			explainSlowTitle: 'Slow is fine',
+			explainSlowBody: 'Most networks fall apart when the line gets slow. Reticulum was built for it: it still works at <strong>5 bits per second</strong>, the speed of someone tapping Morse code. A packet is at most 500 bytes, and announces may use at most 2% of a line’s capacity, so even a tiny radio channel isn’t flooded.',
+			explainSpecialTitle: 'So what’s special about it?',
+			explainSpecial: list('special', [
+				'<strong>No servers, no accounts.</strong> Nobody has to give you permission to join. You create your address yourself, in a millisecond.',
+				'<strong>Address = key.</strong> Addresses can’t be faked or taken away. Whether a message really came from someone is checked with maths, not trust.',
+				'<strong>Any medium, mixed.</strong> LoRa radio, packet radio, Wi-Fi, Ethernet, serial cables, TCP and UDP over the internet, I2P. All in one network, at the same time.',
+				'<strong>Encrypted by default.</strong> Everything sent to a destination is end-to-end encrypted. Packets have no sender field. Only explicitly public broadcasts are plain.',
+				'<strong>Finds its own way.</strong> Announces and next-hop tables, up to 128 hops. No routing setup, no central map, and it heals when lines break.',
+				'<strong>Patient.</strong> Works down to 5 bit/s with long delays. Propagation nodes keep messages for friends who are offline right now.',
+				'<strong>No internet needed.</strong> Devices on the same Wi-Fi find each other on their own, with zero configuration. A power cut at the provider? Your street keeps chatting.',
+				'<strong>Tiny.</strong> Runs on laptops, phones, a Raspberry Pi, and even on a microcontroller with 520 KB of RAM – like your Pico.'
+			]),
+			explainCakeTitle: 'Where madpico sits',
+			explainCakeIntro: 'Reticulum is like a layer cake. The bottom carries bits over whatever is available, the middle finds paths and encrypts, and on top sit the apps:',
+			explainCake: cake([
+				['madpico', 'your pages on the Pico'],
+				['NomadNet', 'pages in Micron markup'],
+				['Reticulum', 'identities, announces, paths, links, encryption'],
+				['Wi-Fi · TCP', 'on the Pico; elsewhere also LoRa, serial, packet radio, I2P']
+			]),
+			explainTryTitle: 'Try it yourself',
+			explainTryText: 'In the interactive explainer you roll an identity, let nodes announce, cut lines and watch the network heal itself. madpico even plays along: send it a page request for /page/index.mu.',
+			tryExplainerBtn: 'Open the interactive explainer',
+			tryGameBtn: 'Play the Reticulum game',
+			explainCredit: 'This explanation comes from ' + ext(EXPLAINED, '“Reticulum, explained with dots and lines”') + '. Reticulum is created by Mark Qvist.',
+			glossaryTitle: 'Little glossary',
+			glossaryBody: glossary([
+				['Identity', 'A key pair (X25519 for encryption, Ed25519 for signatures). The public half is shared, the secret half never leaves your device.'],
+				['Destination', 'Something you can send to: an identity plus an app name, hashed into a 16-byte address. Your Pico is a destination of type <code>nomadnetwork.node</code>.'],
+				['Announce', 'A signed “here I am” with address and public key. It spreads through the network and leaves path hints behind.'],
+				['Announce stamp', 'A small proof of work that Reticulum requires with every announce since version 1.6.2. This page computes it for your Pico.'],
+				['Transport node', 'A device that forwards announces and packets for others. Anyone can run one, e.g. <code>rnsd</code> on a Raspberry Pi. Your entry point is such a node.'],
+				['Link', 'An encrypted channel between two destinations with fresh keys, set up with three packets (297 bytes). Every page request to your Pico runs over a link.'],
+				['NomadNet &amp; Micron', 'Web-like pages inside Reticulum, written in the small markup language Micron. madpico and kulupulipu serve them, NomadNet, MeshChat and Retchat show them.'],
+				['LXMF', 'The message format on top of Reticulum, used by Retchat, Driftline, Sideband, Columba, MeshChat and others, so they can all talk to each other.'],
+				['Propagation node', 'A mailbox in the mesh: it stores encrypted LXMF messages until the recipient comes online and picks them up.'],
+				['RNode', 'An open LoRa radio device that turns cheap hardware into a Reticulum interface with a range of kilometres.']
+			]),
 			faqSeeTitle: 'How do I view my page?',
-			faqSeeBody1: '<p>You need a Reticulum program that can show pages – for example <strong>NomadNet</strong> (in the terminal; install with <code>pipx install nomadnet</code> or <code>pip install nomadnet</code>, start with <code>nomadnet</code>) or <strong>Reticulum MeshChat</strong> (with a window).</p>' +
+			faqSeeBody1: '<p>You need a Reticulum program that can show pages – for example <strong>NomadNet</strong> (in the terminal; install with <code>pipx install nomadnet</code> or <code>pip install nomadnet</code>, start with <code>nomadnet</code>), <strong>Reticulum MeshChat</strong> (with a window) or ' + ext('https://github.com/nebocamin/retchat', 'Retchat') + ' (Linux desktop and phones).</p>' +
 				'<p>For your computer to find the Pico, it also needs a connection to the network. The easiest way is to use the same entry point as your Pico: add these lines to <code>~/.reticulum/config</code> under <code>[interfaces]</code> (the values come from step 2):</p>',
 			faqSeeBody2: '<p>After a few minutes your node shows up under its name in NomadNet among the announces in the “Network” section. Select it to open your start page. You can also see your node’s address under “Write pages” once the Pico is connected.</p>',
 			faqEntryTitle: 'What is an entry point?',
-			faqEntryBody: '<p>Your Pico has WiFi but no radio of its own. So it connects over the internet (via TCP) to another Reticulum node – the <strong>entry point</strong>. Through it, the whole network can reach your Pico.</p>' +
+			faqEntryBody: '<p>Your Pico has WiFi but no radio of its own. So it connects over the internet (via TCP) to another Reticulum node – the <strong>entry point</strong>. Through it, the whole network can reach your Pico. Technically it’s a <em>transport node</em>: a device that forwards announces and packets for others.</p>' +
 				'<p>You can find public entry points at ' + ext('https://directory.rns.recipes/', 'directory.rns.recipes') + ' and ' + ext('https://rmap.world/', 'rmap.world') + '. Ideally pick one near you: if everyone uses the same well-known node, the network becomes fragile.</p>' +
 				'<p>Even better is an entry point of your own, for example a Raspberry Pi or an old computer running Reticulum (rnsd) at home. Step 2 explains how to connect the Pico to it under “I run my own Reticulum computer”.</p>',
 			faqWifiTitle: 'Why 2.4 GHz WiFi only?',
@@ -601,7 +698,7 @@
 			faqPrivacyTitle: 'Is my data safe?',
 			faqPrivacyBody: '<ul><li>This page runs entirely in your browser. WiFi details and texts are not uploaded anywhere.</li>' +
 				'<li>The WiFi password is stored unencrypted on the Pico. Anyone who gets hold of it can read it out – if in doubt, use a separate guest WiFi.</li>' +
-				'<li>Your pages are public: anyone in the Reticulum network can read them.</li>' +
+				'<li>Your pages are public: anyone in the Reticulum network can read them. On the way, though, relays only see a destination hash and noise, because every page request runs over a link with fresh keys.</li>' +
 				'<li>Your node’s secret key is created on the Pico and is never transmitted.</li></ul>',
 			faqTroubleTitle: 'The browser can’t find my Pico',
 			faqTroubleBody1: '<ul><li><strong>Use Chrome or Edge</strong> – Firefox and Safari can’t talk to USB devices.</li>' +

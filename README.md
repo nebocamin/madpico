@@ -14,6 +14,10 @@ static pages.
 > **Hosted setup & editor:** <https://nebocamin.github.io/madpico/> — flash a
 > new Pico 2 W with your WiFi settings, then write pages and sync them to the
 > node, all from one browser tab (see [Web app](#web-app-setup--editor)).
+>
+> **New to Reticulum?** [Reticulum, explained with dots and lines](https://nebocamin.github.io/reticulum-explained/)
+> is a playful introduction in English and German — madpico plays along in
+> its game.
 
 ## Features
 
@@ -101,9 +105,14 @@ light theme with an automatic or manual dark mode, and three tabs:
    `tools/madpico.py`. Saving uploads the `.mu` file to LittleFS immediately,
    no reboot needed. It shows the node's address (the destination hash at the
    start of the `!stampinfo` material) and its free storage.
-3. **Help** — what Reticulum and NomadNet are, how to view your page (with a
-   ready-to-paste client config for the chosen entry point), entry points,
-   the announce stamp, privacy and per-OS troubleshooting.
+3. **Help** — Reticulum in a nutshell, adapted from
+   [Reticulum, explained](https://github.com/nebocamin/reticulum-explained)
+   (the idea in one breath, four short chapters, what's special, a layer cake
+   showing where madpico sits, a glossary, and buttons to the interactive
+   explainer and game in the page's language); then how to view your page
+   (with a ready-to-paste client config for the chosen entry point), entry
+   points, the announce stamp, privacy and per-OS troubleshooting. Small "what
+   is this?" links in the setup and editor lead to the matching explanation.
 
 **Published at <https://nebocamin.github.io/madpico/>** by
 `.github/workflows/pages.yml` on every push to `main` (enable *Settings → Pages
@@ -442,6 +451,9 @@ microReticulum on the RP2350:
 ## License
 
 Apache License 2.0, see [LICENSE](LICENSE).
+
+The Reticulum introduction in the web app's Help tab is adapted, by the same
+author, from [Reticulum, explained](https://github.com/nebocamin/reticulum-explained).
 
 The request handling is based on the nomadnet example of
 [microReticulum](https://github.com/attermann/microReticulum) by Chad
