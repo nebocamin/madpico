@@ -35,7 +35,8 @@ static pages.
   the laptop's connection (handy on a train)
 - Browser setup & writing app: writes WiFi credentials into the firmware
   before flashing, then edits pages in Markdown, Gemtext or Micron and syncs
-  them over USB, so recipients only need Chrome/Edge and a USB cable
+  them over USB, so recipients only need a Chromium-based browser and a USB
+  cable
 - Link limit and idle timeout, so crawlers on public networks can't exhaust
   the RAM
 
@@ -125,8 +126,8 @@ python3 tools/build_flash_page.py   # builds pico2w-web, copies UF2 into web/
 python3 -m http.server --directory web --bind 127.0.0.1 8000
 ```
 
-Open `http://localhost:8000` in Chrome or Edge. For other people, upload the
-whole `web/` directory to any HTTPS host. The `pico2w-web` build ignores local
+Open `http://localhost:8000` in a Chromium-based browser. For other people,
+upload the whole `web/` directory to any HTTPS host. The `pico2w-web` build ignores local
 `src/secrets.h`, so no private credentials end up in the distributed image.
 The settings in flash override the build-time values; normal builds without a
 patched page behave as before.
@@ -160,9 +161,10 @@ LittleFS are kept. WebUSB and WebSerial require HTTPS or localhost.
 
 #### Browsers and operating systems
 
-The web app needs a desktop Chromium browser (Chrome, Edge, Opera …). Firefox
-and Safari have neither WebUSB nor WebSerial: there only the UF2 download
-works, and the stamp has to be set with `tools/madpico.py stamp` afterwards.
+The web app needs a Chromium-based desktop browser (e.g. Chromium, Brave,
+Opera, Chrome). Firefox and Safari have neither WebUSB nor WebSerial: there
+only the UF2 download works, and the stamp has to be set with
+`tools/madpico.py stamp` afterwards.
 
 | | Linux | macOS | Windows 10/11 |
 |---|---|---|---|
@@ -190,7 +192,9 @@ sudo udevadm control --reload-rules && sudo udevadm trigger
 
 `TAG+="uaccess"` grants the logged-in user access on distributions without a
 `plugdev` group (Fedora, Arch). Then unplug and reconnect the Pico (and reload
-the browser tab). Make sure no other tool (`picotool`, a serial terminal) holds
+the browser tab). Chromium installed as a snap (Ubuntu's default) also needs
+`sudo snap connect chromium:raw-usb` once (covers WebUSB and the serial port),
+then a browser restart. Make sure no other tool (`picotool`, a serial terminal) holds
 the device open. Without sudo, use **Download install file** and copy
 `madpico-configured.uf2` onto the `RP2350` USB drive that appears in BOOTSEL
 mode — no WebUSB needed.
@@ -229,7 +233,7 @@ hosting server. **Focus** hides everything but the editor (Esc leaves it), and
 points to the connect button. The **DE | EN** switch in the header translates
 the whole interface (first visit follows the browser language, the choice is
 saved in `localStorage`; `?lang=en` forces English). WebSerial needs HTTPS or
-localhost (Chrome/Edge).
+localhost (Chromium-based browsers).
 
 The flasher uses the MIT-licensed
 [pico⚡flash](https://github.com/piersfinlayson/picoflash) PICOBOOT library,

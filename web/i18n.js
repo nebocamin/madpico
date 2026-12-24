@@ -33,11 +33,11 @@
 			needsTitle: 'Das brauchst du',
 			needPico: 'einen <strong>Raspberry Pi Pico 2 W</strong> – das „W“ steht für WLAN',
 			needCable: 'ein <strong>USB-Kabel</strong>, das Daten überträgt (manche Kabel laden nur)',
-			needBrowser: 'einen Computer mit <strong>Chrome</strong> oder <strong>Edge</strong>',
+			needBrowser: 'einen Computer mit einem <strong>Chromium-basierten Browser</strong> (z.&nbsp;B. Chromium, Brave, Opera oder Chrome)',
 			needWifi: 'Name und Passwort deines <strong>WLANs</strong> (2,4 GHz)',
-			browserUnsupported: '<strong>Dieser Browser kann nicht mit USB-Geräten sprechen.</strong> Öffne die Seite bitte in Chrome oder Edge auf einem Computer. Alternativ findest du bei Schritt 3 unter „Andere Wege“ eine Installationsdatei zum Herunterladen.',
+			browserUnsupported: '<strong>Dieser Browser kann nicht mit USB-Geräten sprechen.</strong> Öffne die Seite bitte in einem Chromium-basierten Browser auf einem Computer. Alternativ findest du bei Schritt 3 unter „Andere Wege“ eine Installationsdatei zum Herunterladen.',
 			browserInsecure: '<strong>Diese Seite braucht eine sichere Verbindung.</strong> Öffne sie über https:// (oder lokal über http://localhost) – sonst darf der Browser nicht auf USB zugreifen.',
-			writeUnsupported: '<strong>Dieser Browser kann nicht mit dem Pico sprechen.</strong> Zum Speichern auf dem Pico brauchst du Chrome oder Edge. Schreiben und als Datei herunterladen geht trotzdem.',
+			writeUnsupported: '<strong>Dieser Browser kann nicht mit dem Pico sprechen.</strong> Zum Speichern auf dem Pico brauchst du einen Chromium-basierten Browser. Schreiben und als Datei herunterladen geht trotzdem.',
 
 			step1Title: 'Mit deinem WLAN verbinden',
 			step1Sub: 'Damit dein Pico ins Internet kommt.',
@@ -94,7 +94,7 @@
 			detailsSummary: 'Technische Details',
 			altSummary: 'Andere Wege & Extras',
 			altUf2Title: 'Installationsdatei herunterladen',
-			altUf2Text: 'Für Browser ohne USB-Zugriff (z. B. Firefox oder Safari): Datei herunterladen, den Pico im Installationsmodus anstecken (BOOTSEL) und die Datei auf das Laufwerk <strong>RP2350</strong> ziehen. Deine Angaben von oben sind schon darin enthalten. Den Announce-Stamp setzt du danach mit Chrome oder Edge hier unten.',
+			altUf2Text: 'Für Browser ohne USB-Zugriff (z. B. Firefox oder Safari): Datei herunterladen, den Pico im Installationsmodus anstecken (BOOTSEL) und die Datei auf das Laufwerk <strong>RP2350</strong> ziehen. Deine Angaben von oben sind schon darin enthalten. Den Announce-Stamp setzt du danach mit einem Chromium-basierten Browser hier unten.',
 			downloadUf2: 'Installationsdatei herunterladen',
 			altStampTitle: 'Announce-Stamp prüfen',
 			altStampText: 'Passiert normalerweise automatisch. Taucht dein Node im Netz nicht auf? Dann steck den Pico ganz normal an (ohne BOOTSEL) und klick hier.',
@@ -131,8 +131,8 @@
 			flashAccessDeniedWin: 'Windows: Der Pico bringt seinen Treiber (WinUSB) selbst mit. Wurde früher mit Zadig ein anderer Treiber für „RP2350 Boot“ installiert, stell ihn mit Zadig wieder auf WinUSB um und steck den Pico neu an. Oder: Installationsdatei unter „Andere Wege“ herunterladen und auf das Laufwerk RP2350 ziehen.',
 			flashAccessDeniedOther: 'Meist hält ein anderes Programm den Pico fest (z. B. Thonny, die Arduino IDE, picotool oder ein anderer Browser-Tab). Schließ es und steck den Pico neu an. Oder: Installationsdatei unter „Andere Wege“ herunterladen und auf das Laufwerk RP2350 ziehen.',
 			warnHttps: 'Achtung: USB-Zugriff geht nur über https:// oder http://localhost.',
-			warnNoWebUsb: 'Dieser Browser kann nicht mit USB-Geräten sprechen – nimm Chrome oder Edge oder lad unter „Andere Wege“ die Installationsdatei herunter.',
-			warnNoWebSerial: 'Dieser Browser kann nicht mit dem Pico sprechen (kein WebSerial) – nimm Chrome oder Edge.',
+			warnNoWebUsb: 'Dieser Browser kann nicht mit USB-Geräten sprechen – nimm einen Chromium-basierten Browser oder lad unter „Andere Wege“ die Installationsdatei herunter.',
+			warnNoWebSerial: 'Dieser Browser kann nicht mit dem Pico sprechen (kein WebSerial) – nimm einen Chromium-basierten Browser.',
 			uf2Downloaded: '„madpico-configured.uf2“ ist heruntergeladen. Pico im Installationsmodus anstecken und die Datei auf das Laufwerk RP2350 ziehen.',
 			webSerialMissingBoot: 'Dieser Browser kann den Pico nicht neu starten – halt beim Anstecken einfach BOOTSEL gedrückt.',
 			rebootTriggered: 'Der Pico startet im Installationsmodus neu. Klick jetzt auf „madpico installieren“.',
@@ -153,14 +153,14 @@
 			stampDone: 'Announce-Stamp gespeichert – dein Node kann sich jetzt im Netz bekannt machen.',
 			stampFailed: 'Der Announce-Stamp konnte nicht gesetzt werden: {error}',
 			stampDeferred: 'Den Announce-Stamp richtet die Seite ein, wenn du den Pico unter „Seiten schreiben“ verbindest ({error}).',
-			stampNoSerial: 'Dieser Browser kann nicht mit dem Pico sprechen (kein WebSerial) – nimm Chrome oder Edge.',
+			stampNoSerial: 'Dieser Browser kann nicht mit dem Pico sprechen (kein WebSerial) – nimm einen Chromium-basierten Browser.',
 			stampNoResponse: 'Der Pico antwortet nicht.',
 
 			notConnectedErr: 'Nicht verbunden.',
 			noResponseErr: 'Keine Antwort vom Pico ({rx} Bytes empfangen).',
 			unknownPicoError: 'Unbekannter Fehler vom Pico',
 			unexpectedResponse: 'Unerwartete Antwort: {line}',
-			webSerialUnsupported: 'Dieser Browser kann nicht mit dem Pico sprechen – nimm Chrome oder Edge.',
+			webSerialUnsupported: 'Dieser Browser kann nicht mit dem Pico sprechen – nimm einen Chromium-basierten Browser.',
 			bootloaderPid: 'Der Pico ist gerade im Installationsmodus (BOOTSEL). Steck ihn ohne die Taste neu an und verbinde dich dann.',
 			invalidDataResponse: 'Ungültige Antwort: {line}',
 			crcError: 'Prüfsummenfehler beim Laden (erwartet {expected}, erhalten {actual})',
@@ -347,13 +347,14 @@
 				'<li>Deine Seiten sind öffentlich: Jeder im Reticulum-Netz kann sie lesen. Unterwegs sehen Relais aber nur einen Ziel-Hash und Rauschen, denn jeder Seitenaufruf läuft über einen Link mit frischen Schlüsseln.</li>' +
 				'<li>Der geheime Schlüssel deines Nodes entsteht auf dem Pico und wird nicht übertragen.</li></ul>',
 			faqTroubleTitle: 'Der Browser findet meinen Pico nicht',
-			faqTroubleBody1: '<ul><li><strong>Chrome oder Edge benutzen</strong> – Firefox und Safari können nicht mit USB-Geräten sprechen.</li>' +
+			faqTroubleBody1: '<ul><li><strong>Einen Chromium-basierten Browser benutzen</strong> (z.&nbsp;B. Chromium, Brave, Opera oder Chrome) – Firefox und Safari können nicht mit USB-Geräten sprechen.</li>' +
 				'<li><strong>Anderes USB-Kabel probieren.</strong> Viele Kabel laden nur und übertragen keine Daten.</li>' +
 				'<li><strong>Zum Installieren</strong> muss der Pico im Installationsmodus sein: BOOTSEL halten, anstecken, loslassen. Im Fenster des Browsers heißt er dann „RP2350 Boot“.</li>' +
 				'<li><strong>Zum Seiten schreiben</strong> steckst du ihn ganz normal an, ohne BOOTSEL.</li>' +
 				'<li><strong>Nur ein Programm gleichzeitig:</strong> Schließ andere Browser-Tabs mit dieser Seite und Programme wie Thonny, die Arduino IDE oder einen Serial-Monitor.</li></ul>' +
 				'<h4>Linux</h4><p>Meldet der Browser „Access denied“, fehlen deinem Benutzer die Rechte für USB-Geräte. Führ diese Befehle einmal im Terminal aus und steck den Pico danach neu an:</p>',
 			faqTroubleBody2: '<p>Für „Seiten schreiben“ muss dein Benutzer außerdem in der Gruppe <code>dialout</code> sein (Arch: <code>uucp</code>): <code>sudo usermod -aG dialout $USER</code>, danach ab- und wieder anmelden.</p>' +
+				'<p>Chromium aus dem Snap Store (Standard bei Ubuntu) braucht einmalig noch USB-Zugriff: <code>sudo snap connect chromium:raw-usb</code>, danach Chromium neu starten.</p>' +
 				'<h4>Windows</h4><p>Es ist kein Treiber nötig. Hast du früher mit Zadig einen anderen Treiber für „RP2350 Boot“ installiert, stell ihn mit Zadig wieder auf <strong>WinUSB</strong> um.</p>' +
 				'<h4>macOS</h4><p>Es ist kein Treiber nötig. Meldet der Browser einen Fehler, hält meist ein anderes Programm den Pico fest.</p>',
 			faqUpdateTitle: 'Wie aktualisiere ich madpico?',
@@ -387,11 +388,11 @@
 			needsTitle: 'What you need',
 			needPico: 'a <strong>Raspberry Pi Pico 2 W</strong> – the “W” means WiFi',
 			needCable: 'a <strong>USB cable</strong> that carries data (some cables only charge)',
-			needBrowser: 'a computer with <strong>Chrome</strong> or <strong>Edge</strong>',
+			needBrowser: 'a computer with a <strong>Chromium-based browser</strong> (e.g. Chromium, Brave, Opera or Chrome)',
 			needWifi: 'your <strong>WiFi</strong> name and password (2.4 GHz)',
-			browserUnsupported: '<strong>This browser can’t talk to USB devices.</strong> Please open this page in Chrome or Edge on a computer. Alternatively, step 3 offers an install file to download under “Other ways”.',
+			browserUnsupported: '<strong>This browser can’t talk to USB devices.</strong> Please open this page in a Chromium-based browser on a computer. Alternatively, step 3 offers an install file to download under “Other ways”.',
 			browserInsecure: '<strong>This page needs a secure connection.</strong> Open it via https:// (or locally via http://localhost) – otherwise the browser won’t allow USB access.',
-			writeUnsupported: '<strong>This browser can’t talk to the Pico.</strong> Saving to the Pico needs Chrome or Edge. You can still write and download your page as a file.',
+			writeUnsupported: '<strong>This browser can’t talk to the Pico.</strong> Saving to the Pico needs a Chromium-based browser. You can still write and download your page as a file.',
 
 			step1Title: 'Connect to your WiFi',
 			step1Sub: 'So your Pico can reach the internet.',
@@ -448,7 +449,7 @@
 			detailsSummary: 'Technical details',
 			altSummary: 'Other ways & extras',
 			altUf2Title: 'Download the install file',
-			altUf2Text: 'For browsers without USB access (like Firefox or Safari): download the file, plug in the Pico in install mode (BOOTSEL) and drag the file onto the <strong>RP2350</strong> drive. Your settings from above are already inside. Afterwards, set the announce stamp below using Chrome or Edge.',
+			altUf2Text: 'For browsers without USB access (like Firefox or Safari): download the file, plug in the Pico in install mode (BOOTSEL) and drag the file onto the <strong>RP2350</strong> drive. Your settings from above are already inside. Afterwards, set the announce stamp below using a Chromium-based browser.',
 			downloadUf2: 'Download install file',
 			altStampTitle: 'Check the announce stamp',
 			altStampText: 'This normally happens automatically. Your node doesn’t show up in the network? Plug the Pico in normally (without BOOTSEL) and click here.',
@@ -485,8 +486,8 @@
 			flashAccessDeniedWin: 'Windows: the Pico brings its own driver (WinUSB). If Zadig was once used to install another driver for “RP2350 Boot”, switch it back to WinUSB with Zadig and reconnect the Pico. Or: download the install file under “Other ways” and drag it onto the RP2350 drive.',
 			flashAccessDeniedOther: 'Usually another program is holding on to the Pico (e.g. Thonny, the Arduino IDE, picotool or another browser tab). Close it and reconnect the Pico. Or: download the install file under “Other ways” and drag it onto the RP2350 drive.',
 			warnHttps: 'Note: USB access only works via https:// or http://localhost.',
-			warnNoWebUsb: 'This browser can’t talk to USB devices – use Chrome or Edge, or download the install file under “Other ways”.',
-			warnNoWebSerial: 'This browser can’t talk to the Pico (no WebSerial) – use Chrome or Edge.',
+			warnNoWebUsb: 'This browser can’t talk to USB devices – use a Chromium-based browser, or download the install file under “Other ways”.',
+			warnNoWebSerial: 'This browser can’t talk to the Pico (no WebSerial) – use a Chromium-based browser.',
 			uf2Downloaded: '“madpico-configured.uf2” is downloaded. Plug in the Pico in install mode and drag the file onto the RP2350 drive.',
 			webSerialMissingBoot: 'This browser can’t restart the Pico – just hold BOOTSEL while plugging it in.',
 			rebootTriggered: 'The Pico is restarting into install mode. Now click “Install madpico”.',
@@ -507,14 +508,14 @@
 			stampDone: 'Announce stamp saved – your node can now make itself known in the network.',
 			stampFailed: 'The announce stamp could not be set: {error}',
 			stampDeferred: 'The page sets up the announce stamp when you connect the Pico under “Write pages” ({error}).',
-			stampNoSerial: 'This browser can’t talk to the Pico (no WebSerial) – use Chrome or Edge.',
+			stampNoSerial: 'This browser can’t talk to the Pico (no WebSerial) – use a Chromium-based browser.',
 			stampNoResponse: 'The Pico isn’t answering.',
 
 			notConnectedErr: 'Not connected.',
 			noResponseErr: 'No answer from the Pico ({rx} bytes received).',
 			unknownPicoError: 'Unknown error from the Pico',
 			unexpectedResponse: 'Unexpected answer: {line}',
-			webSerialUnsupported: 'This browser can’t talk to the Pico – use Chrome or Edge.',
+			webSerialUnsupported: 'This browser can’t talk to the Pico – use a Chromium-based browser.',
 			bootloaderPid: 'The Pico is in install mode (BOOTSEL) right now. Plug it in again without the button, then connect.',
 			invalidDataResponse: 'Invalid answer: {line}',
 			crcError: 'Checksum error while loading (expected {expected}, got {actual})',
@@ -701,13 +702,14 @@
 				'<li>Your pages are public: anyone in the Reticulum network can read them. On the way, though, relays only see a destination hash and noise, because every page request runs over a link with fresh keys.</li>' +
 				'<li>Your node’s secret key is created on the Pico and is never transmitted.</li></ul>',
 			faqTroubleTitle: 'The browser can’t find my Pico',
-			faqTroubleBody1: '<ul><li><strong>Use Chrome or Edge</strong> – Firefox and Safari can’t talk to USB devices.</li>' +
+			faqTroubleBody1: '<ul><li><strong>Use a Chromium-based browser</strong> (e.g. Chromium, Brave, Opera or Chrome) – Firefox and Safari can’t talk to USB devices.</li>' +
 				'<li><strong>Try another USB cable.</strong> Many cables only charge and don’t carry data.</li>' +
 				'<li><strong>To install</strong>, the Pico must be in install mode: hold BOOTSEL, plug in, let go. The browser window then calls it “RP2350 Boot”.</li>' +
 				'<li><strong>To write pages</strong>, plug it in normally, without BOOTSEL.</li>' +
 				'<li><strong>One program at a time:</strong> close other browser tabs with this page and programs like Thonny, the Arduino IDE or a serial monitor.</li></ul>' +
 				'<h4>Linux</h4><p>If the browser reports “Access denied”, your user lacks permission for USB devices. Run these commands once in a terminal, then plug the Pico in again:</p>',
 			faqTroubleBody2: '<p>For “Write pages”, your user also needs to be in the <code>dialout</code> group (Arch: <code>uucp</code>): <code>sudo usermod -aG dialout $USER</code>, then log out and back in.</p>' +
+				'<p>Chromium from the Snap Store (the default on Ubuntu) also needs USB access once: <code>sudo snap connect chromium:raw-usb</code>, then restart Chromium.</p>' +
 				'<h4>Windows</h4><p>No driver is needed. If you once installed another driver for “RP2350 Boot” with Zadig, switch it back to <strong>WinUSB</strong> with Zadig.</p>' +
 				'<h4>macOS</h4><p>No driver is needed. If the browser reports an error, usually another program is holding on to the Pico.</p>',
 			faqUpdateTitle: 'How do I update madpico?',
